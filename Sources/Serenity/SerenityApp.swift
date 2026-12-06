@@ -1,0 +1,118 @@
+import SwiftUI
+
+@main
+struct SerenityApp: App {
+    @State private var model = AppModel()
+
+    var body: some Scene {
+        MenuBarExtra {
+            MenuContent(model: model)
+        } label: {
+            MenuLabel(model: model)
+        }
+        Settings {
+            SettingsView(model: model)
+        }
+        Window("Custom Duration", id: "custom") {
+            CustomDurationView(model: model)
+        }
+        .windowResizability(.contentSize)
+    }
+}
+
+struct MenuLabel: View {
+    let model: AppModel
+
+    var body: some View {
+        if let session = model.session {
+            let symbol = model.breakEnd == nil ? "leaf.fill" : "cup.and.saucer.fill"
+            if model.config.showCountdown {
+                Label(model.remaining(until: model.breakEnd ?? session.end), systemImage: symbol)
+                    .labelStyle(.titleAndIcon)
+                    .monospacedDigit()
+            } else {
+                Image(systemName: symbol)
+            }
+        } else {
+            Image(systemName: "leaf")
+                .accessibilityLabel("Serenity")
+        }
+    }
+}
+
+struct MenuContent: View {
+    let model: AppModel
+    @Environment(\.openSettings) private var openSettings
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        if let session = model.session {
+            Text("\(session.list.name), \(session.list.mode == .block ? "block list" : "allow list")")
+            if let breakEnd = model.breakEnd {
+                Button("End Break (\(model.remaining(until: breakEnd)) left)") { model.endBreak() }
+            } else if model.config.breaksEnabled {
+                Button("Take \(model.config.breakMinutes) Minute Break") {
+                    model.takeBreak(minutes: model.config.breakMinutes)
+                }
+                .disabled(model.breakAllowance < 1)
+                Button("Custom Break…") { openCustom(isBreak: true) }
+                    .disabled(model.breakAllowance < 1)
+            }
+            Divider()
+            Button("Unfocus (\(model.remaining(until: session.end)) left)") { model.unfocus() }
+                .disabled(model.isLocked)
+        } else {
+            Button("Focus for \(model.config.focusMinutes) Minutes") {
+                model.focus(minutes: model.config.focusMinutes)
+            }
+            Button("Custom Focus…") { openCustom(isBreak: false) }
+        }
+        Divider()
+        Button("Settings…") {
+            NSApp.activate()
+            openSettings()
+        }
+        .keyboardShortcut(",")
+        Button("Quit Serenity") { NSApp.terminate(nil) }
+            .keyboardShortcut("q")
+            .disabled(model.session != nil)
+    }
+
+    private func openCustom(isBreak: Bool) {
+        model.customIsBreak = isBreak
+        NSApp.activate()
+        openWindow(id: "custom")
+    }
+}
+
+struct CustomDurationView: View {
+    let model: AppModel
+    @State private var minutes = 30
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        Form {
+            TextField(model.customIsBreak ? "Break for" : "Focus for", value: $minutes, format: .number)
+                .frame(width: 180)
+            Text("minutes")
+                .foregroundStyle(.secondary)
+        }
+        .padding()
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Cancel") { dismiss() }
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button(model.customIsBreak ? "Start Break" : "Start Focus") {
+                    if model.customIsBreak {
+                        model.takeBreak(minutes: minutes)
+                    } else {
+                        model.focus(minutes: minutes)
+                    }
+                    dismiss()
+                }
+                .disabled(minutes < 1)
+            }
+        }
+    }
+}

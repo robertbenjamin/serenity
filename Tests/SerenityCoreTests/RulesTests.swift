@@ -1,0 +1,111 @@
+import Foundation
+import Testing
+@testable import SerenityCore
+
+@Test func blockListMatchesDomainsSubdomainsAndPaths() {
+    let rules = RuleSet(text: """
+    # social
+    facebook.com
+    https://www.reddit.com/r/videos
+    golfwang.tumblr.com
+    +developers.facebook.com
+    """, mode: .block)
+
+    #expect(rules.ruleCount == 4)
+    #expect(rules.blocks("https://www.facebook.com/feed"))
+    #expect(rules.blocks("https://m.facebook.com"))
+    #expect(!rules.blocks("https://developers.facebook.com/docs"))
+    #expect(rules.blocks("https://old.reddit.com/r/Videos/top"))
+    #expect(!rules.blocks("https://reddit.com/r/swift"))
+    #expect(rules.blocks("http://golfwang.tumblr.com"))
+    #expect(!rules.blocks("https://other.tumblr.com"))
+    #expect(!rules.blocks("https://notfacebook.com"))
+    #expect(!rules.blocks("chrome://newtab/"))
+    #expect(!rules.blocks("file:///tmp/blocked.html"))
+}
+
+@Test func allowListBlocksEverythingElse() {
+    let rules = RuleSet(text: "github.com\n+docs.swift.org", mode: .allow)
+    #expect(!rules.blocks("https://github.com/apple/swift"))
+    #expect(!rules.blocks("https://docs.swift.org/"))
+    #expect(rules.blocks("https://news.ycombinator.com"))
+    #expect(!rules.blocks("about:blank"))
+}
+
+@Test func wildcardsAndRegexes() {
+    let rules = RuleSet(text: """
+    *.tumblr.com
+    example.com/*/private
+    /https://www\\.google\\.com/search\\?.*golf.*/
+    """, mode: .block)
+    #expect(rules.blocks("https://a.tumblr.com"))
+    #expect(rules.blocks("https://example.com/users/private/1"))
+    #expect(!rules.blocks("https://example.com/users/public"))
+    #expect(rules.blocks("https://www.google.com/search?q=GOLF+clubs"))
+    #expect(!rules.blocks("https://www.google.com/search?q=swift"))
+    #expect(RuleSet(text: "*", mode: .block).blocks("https://anything.dev"))
+}
+
+@Test func youTubeVideosPlaylistsAndChannels() {
+    let channel = ChannelData(id: "UC123", videos: ["abcdefghijk"], playlists: ["PLxyz"])
+    let rules = RuleSet(text: """
+    youtube.com
+    +https://www.youtube.com/watch?v=P9BfkuDvGSc
+    +youtube.com/@Veritasium
+    """, mode: .block, channels: ["@veritasium": channel])
+
+    #expect(rules.allowedChannels == ["@Veritasium"])
+    #expect(rules.blocks("https://www.youtube.com/"))
+    #expect(rules.blocks("https://www.youtube.com/watch?v=zzzzzzzzzzz"))
+    #expect(!rules.blocks("https://www.youtube.com/watch?t=3&v=P9BfkuDvGSc"))
+    #expect(!rules.blocks("https://youtu.be/P9BfkuDvGSc"))
+    #expect(rules.blocks("https://www.youtube.com/watch?v=p9bfkudvgsc"))
+    #expect(!rules.blocks("https://www.youtube.com/watch?v=abcdefghijk"))
+    #expect(!rules.blocks("https://www.youtube.com/shorts/abcdefghijk"))
+    #expect(!rules.blocks("https://www.youtube.com/playlist?list=PLxyz"))
+    #expect(!rules.blocks("https://www.youtube.com/watch?v=zzzzzzzzzzz&list=PLxyz"))
+    #expect(!rules.blocks("https://www.youtube.com/@veritasium/videos"))
+    #expect(Target("https://music.youtube.com/watch?v=abcdefghijk")?.youtube?.video == "abcdefghijk")
+    #expect(Target("https://www.youtube.com/channel/UCabc/videos")?.youtube?.channel == "channel/UCabc")
+}
+
+@Test func hugeListsStayFast() {
+    var lines = (0..<100_000).map { "+https://www.youtube.com/watch?v=vid\($0)" }
+    lines += (0..<100_000).map { "site\($0).example.com" }
+    let text = lines.joined(separator: "\n")
+    let clock = ContinuousClock()
+
+    var rules = RuleSet(text: "", mode: .block)
+    let compile = clock.measure { rules = RuleSet(text: text, mode: .block) }
+    let match = clock.measure {
+        for index in 0..<1_000 {
+            _ = rules.blocks("https://www.site\(index).example.com/page")
+        }
+    }
+    #expect(rules.ruleCount == 200_000)
+    #expect(rules.blocks("https://site99999.example.com"))
+    #expect(compile < .seconds(5))
+    #expect(match < .milliseconds(500))
+}
+
+@Test func schedules() throws {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = try #require(TimeZone(identifier: "UTC"))
+    func date(_ day: Int, _ hour: Int) throws -> Date {
+        try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour)))
+    }
+    var work = Schedule(listID: UUID())
+    #expect(try work.end(containing: date(7, 10), calendar: calendar) == date(7, 17))
+    #expect(try work.end(containing: date(7, 17), calendar: calendar) == nil)
+    #expect(try work.end(containing: date(6, 10), calendar: calendar) == nil)
+    work.isEnabled = false
+    #expect(try work.end(containing: date(7, 10), calendar: calendar) == nil)
+
+    var night = Schedule(listID: UUID())
+    night.days = [1]
+    night.start = 22 * 60
+    night.end = 6 * 60
+    #expect(try night.end(containing: date(6, 23), calendar: calendar) == date(7, 6))
+    #expect(try night.end(containing: date(7, 5), calendar: calendar) == date(7, 6))
+    #expect(try night.end(containing: date(7, 23), calendar: calendar) == nil)
+}
