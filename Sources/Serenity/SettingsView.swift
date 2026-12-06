@@ -40,9 +40,29 @@ struct GeneralSettings: View {
             }
             Section("Breaks") {
                 Toggle("Allow breaks", isOn: $model.config.breaksEnabled)
-                Stepper("Quick break lasts \(model.config.breakMinutes) minutes", value: $model.config.breakMinutes, in: 1...120)
-                Stepper("Up to \(model.config.breakAllowanceMinutes) minutes of break", value: $model.config.breakAllowanceMinutes, in: 1...240)
-                Stepper("every \(model.config.breakPeriodHours) hours", value: $model.config.breakPeriodHours, in: 1...24)
+                Group {
+                    Stepper("Quick break lasts \(model.config.breakMinutes) minutes", value: $model.config.breakMinutes, in: 1...120)
+                    LabeledContent("Break budget") {
+                        HStack(spacing: 6) {
+                            TextField("Minutes of break", value: $model.config.breakAllowanceMinutes, format: .number)
+                                .frame(width: 44)
+                            Text("minutes every")
+                            TextField("Hours", value: $model.config.breakPeriodHours, format: .number)
+                                .frame(width: 36)
+                            Text(model.config.breakPeriodHours == 1 ? "hour" : "hours")
+                        }
+                        .labelsHidden()
+                        .multilineTextAlignment(.trailing)
+                        .textFieldStyle(.roundedBorder)
+                    }
+                    .onChange(of: model.config.breakAllowanceMinutes) { _, value in
+                        model.config.breakAllowanceMinutes = min(max(value, 1), 240)
+                    }
+                    .onChange(of: model.config.breakPeriodHours) { _, value in
+                        model.config.breakPeriodHours = min(max(value, 1), 24)
+                    }
+                }
+                .disabled(!model.config.breaksEnabled)
             }
             Section("System") {
                 Toggle("Open at login", isOn: $model.opensAtLogin)
