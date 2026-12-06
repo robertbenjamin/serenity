@@ -34,7 +34,16 @@ struct GeneralSettings: View {
                 Stepper("Quick focus lasts \(model.config.focusMinutes) minutes", value: $model.config.focusMinutes, in: 1...720)
                 Toggle("Show countdown in menu bar", isOn: $model.config.showCountdown)
                 Toggle("Locked mode", isOn: $model.config.lockedMode)
-                Text("While a session runs, you cannot stop it or change settings.")
+                if model.guardStatus != nil {
+                    Stepper(
+                        "Exit wait is \(model.config.exitWaitMinutes ?? 30) minutes",
+                        value: Binding { model.config.exitWaitMinutes ?? 30 } set: { model.config.exitWaitMinutes = $0 },
+                        in: 5...240, step: 5
+                    )
+                }
+                Text(model.guardStatus != nil
+                    ? "The guard enforces locked sessions: no breaks, no changes, and browsers quit if Serenity is stopped. To leave early, run sudo serenity-guard unlock and wait."
+                    : "While a session runs, you cannot stop it or change settings. The guard is not installed, so quitting Serenity still ends the block.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -65,7 +74,6 @@ struct GeneralSettings: View {
                 .disabled(!model.config.breaksEnabled)
             }
             Section("System") {
-                Toggle("Open at login", isOn: $model.opensAtLogin)
                 Toggle("Keep the YouTube helper up to date", isOn: $model.config.updatesYtDlp)
             }
         }

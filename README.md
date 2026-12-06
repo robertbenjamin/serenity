@@ -22,20 +22,42 @@ One rule per line, in a plain text file per list.
 | `youtube.com/@channel` | A whole YouTube channel |
 | `# note` | Comment |
 
-## Build
+## Build and install
 
 ```sh
 Scripts/test.sh               # tests of the rule engine
-Scripts/bundle.sh --install   # builds Serenity.app and copies it to /Applications
+Scripts/bundle.sh             # builds build/Serenity.app
+Scripts/bundle.sh --install   # also installs it with the root guard (asks for your password)
+sudo Scripts/uninstall.sh     # removes everything except your lists
 ```
 
 Needs macOS 26 and the Swift toolchain (Xcode or the Command Line Tools).
+
+## Locked mode and the guard
+
+With Locked mode on, a session is handed to `serenity-guard`, a small service that runs as root.
+
+- The guard keeps the session (time left, list, mode) in a root-owned file. Nothing running as you can change it.
+- It only listens to the exact Serenity build that was installed (checked by code hash).
+- If Serenity is killed, paused or loses its browser permission for 20 seconds, the guard quits Safari and Chrome until Serenity is back. It also restarts Serenity.
+- Browsers that Serenity cannot read (Firefox, Arc, Brave and others) are quit for the whole locked session.
+- A locked session has no breaks and no settings changes. It lasts at most 24 hours.
+- The guard counts time itself, so changing the clock does not end a session.
+
+To leave a locked session early:
+
+```sh
+sudo serenity-guard unlock            # starts the exit wait (30 minutes by default)
+sudo serenity-guard unlock --cancel   # changes your mind
+```
+
+Without the guard installed, Locked mode only disables the Unfocus button.
 
 ## How it works
 
 - Serenity reads the tab addresses of Safari and Chrome once a second with Apple Events and sends blocked tabs to a local block page. macOS asks once per browser for permission.
 - Another Chromium browser is one more line in `Browsers.names`.
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp) ships inside the app. On first run it is unpacked to `~/Library/Application Support/Serenity/yt-dlp`, where it updates itself weekly.
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp) ships inside the app. The installer puts it in the root-owned `/Library/Application Support/Serenity`, and installing again updates it. Without the guard it is unpacked to your own Application Support folder and updates itself weekly.
 - Data lives in `~/Library/Application Support/Serenity`: `config.json`, `lists/*.txt` and `channels.json`.
 
 ## Limits
@@ -43,3 +65,6 @@ Needs macOS 26 and the Swift toolchain (Xcode or the Command Line Tools).
 - Videos embedded in other sites and web views inside other apps are not seen.
 - Firefox is not supported: it does not expose tab addresses.
 - The app is signed ad hoc, so macOS asks for the browser permission again after each rebuild.
+- Anyone with your admin password can remove the guard. The exit wait only applies to the official exit.
+- A browser the guard does not know by name, a renamed browser copy, or another device is not covered.
+- Protection starts when a locked session starts. Before that, schedules and lists can still be edited.

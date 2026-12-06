@@ -11,9 +11,21 @@ enum Browsers {
         access.filter { !$0.value }.compactMap { names[$0.key] }.sorted()
     }
 
+    private static var running: [String] {
+        names.keys.filter { !NSRunningApplication.runningApplications(withBundleIdentifier: $0).isEmpty }
+    }
+
+    static var isHealthy: Bool {
+        running.allSatisfy { access[$0] == true }
+    }
+
+    static func prepare() {
+        for id in running where access[id] != true { requestAccess(to: id) }
+    }
+
     static func tabs() -> [String: [String]] {
         var result: [String: [String]] = [:]
-        for id in names.keys where !NSRunningApplication.runningApplications(withBundleIdentifier: id).isEmpty {
+        for id in running {
             guard access[id] == true else {
                 requestAccess(to: id)
                 continue
@@ -34,7 +46,11 @@ enum Browsers {
                 """)
             }
             var error: NSDictionary?
-            if let list = readers[id]?.executeAndReturnError(&error), list.numberOfItems > 0 {
+            guard let list = readers[id]?.executeAndReturnError(&error) else {
+                access[id] = nil
+                continue
+            }
+            if list.numberOfItems > 0 {
                 result[id] = (1...list.numberOfItems).compactMap { list.atIndex($0)?.stringValue }
             }
         }

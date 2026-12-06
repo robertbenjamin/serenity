@@ -8,7 +8,8 @@ nonisolated enum YtDlp {
     }
 
     static let folder = Store.root.appending(path: "yt-dlp")
-    static let binary = folder.appending(path: "yt-dlp_macos")
+    static let isProtected = FileManager.default.isExecutableFile(atPath: GuardInfo.ytDlp)
+    static let binary = isProtected ? URL(filePath: GuardInfo.ytDlp) : folder.appending(path: "yt-dlp_macos")
 
     static func install() async throws {
         guard !FileManager.default.isExecutableFile(atPath: binary.path) else { return }
@@ -41,12 +42,12 @@ nonisolated enum YtDlp {
     }
 
     static func update() async throws {
-        _ = try await run(["-U"])
+        if !isProtected { _ = try await run(["-U"]) }
     }
 
     private static func run(_ arguments: [String]) async throws -> String {
         try await install()
-        return try await launch(binary, ["--socket-timeout", "20", "--no-warnings"] + arguments)
+        return try await launch(binary, ["--ignore-config", "--socket-timeout", "20", "--no-warnings"] + arguments)
     }
 
     private static func launch(_ executable: URL, _ arguments: [String]) async throws -> String {

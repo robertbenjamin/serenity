@@ -1,7 +1,6 @@
 import Foundation
 import Observation
 import SerenityCore
-import ServiceManagement
 
 struct Session {
     var list: BlockList
@@ -20,6 +19,8 @@ final class AppModel {
     private(set) var breakEnd: Date?
     private(set) var status = ""
     private(set) var deniedBrowsers: [String] = []
+    private(set) var guardStatus: GuardStatus?
+    private(set) var lock: GuardLock?
     var customIsBreak = false
 
     private var breaks: [(start: Date, length: TimeInterval)] = []
@@ -30,6 +31,9 @@ final class AppModel {
     private var failedChannels: [String: Date] = [:]
     private var edits: [UUID: Task<Void, Never>] = [:]
     private var isRefreshing = false
+    private var lockRules: RuleSet?
+    private var lockEnd = Date.distantPast
+    private let guardClient = GuardClient()
 
     init() {
         config = Store.loadConfig()
@@ -56,6 +60,9 @@ final class AppModel {
     // MARK: Session
 
     var session: Session? {
+        if let lock {
+            return Session(list: BlockList(id: lock.id, name: lock.name, mode: lock.mode), end: lockEnd)
+        }
         if let end = config.focusEnd, end > now, let list = list(config.defaultListID) {
             return Session(list: list, end: end)
         }
@@ -68,7 +75,7 @@ final class AppModel {
         return nil
     }
 
-    var isLocked: Bool { config.lockedMode && session != nil }
+    var isLocked: Bool { lock != nil || config.lockedMode && session != nil }
 
     var breakAllowance: TimeInterval {
         let periodStart = now.addingTimeInterval(-TimeInterval(config.breakPeriodHours) * 3600)
@@ -103,7 +110,7 @@ final class AppModel {
     }
 
     func takeBreak(minutes: Int) {
-        guard let session, config.breaksEnabled else { return }
+        guard let session, config.breaksEnabled, lock == nil else { return }
         let length = min(TimeInterval(minutes) * 60, breakAllowance, session.end.timeIntervalSinceNow)
         guard length > 0 else { return }
         breaks.append((.now, length))
@@ -120,10 +127,18 @@ final class AppModel {
         now = .now
         if let end = config.focusEnd, end <= now { config.focusEnd = nil }
         if let end = breakEnd, end <= now { breakEnd = nil }
-        let active = breakEnd == nil ? session.flatMap { rules[$0.list.id] } : nil
-        defer { wasBlocking = active != nil }
-        guard active != nil || wasBlocking else { return }
+        let active = lock != nil ? lockRules : breakEnd == nil ? session.flatMap { rules[$0.list.id] } : nil
+        if active != nil || wasBlocking {
+            enforce(active)
+        } else {
+            Browsers.prepare()
+        }
+        wasBlocking = active != nil
+        if deniedBrowsers != Browsers.denied { deniedBrowsers = Browsers.denied }
+        reportToGuard()
+    }
 
+    private func enforce(_ active: RuleSet?) {
         for (browser, urls) in Browsers.tabs() {
             for url in Set(urls) {
                 if let original = Store.blockedURL(fromBlockPage: url) {
@@ -136,7 +151,48 @@ final class AppModel {
                 }
             }
         }
-        if deniedBrowsers != Browsers.denied { deniedBrowsers = Browsers.denied }
+    }
+
+    // MARK: Guard
+
+    private func reportToGuard() {
+        var request: GuardLock?
+        if config.lockedMode, lock == nil, breakEnd == nil, let guardStatus, guardStatus.releasedFor <= 0, let session {
+            let used = Set(rules[session.list.id]?.channels.map { $0.lowercased() } ?? [])
+            request = GuardLock(
+                remaining: session.end.timeIntervalSince(now),
+                exitWait: TimeInterval(config.exitWaitMinutes ?? 30) * 60,
+                name: session.list.name,
+                mode: session.list.mode,
+                rules: texts[session.list.id] ?? "",
+                channels: channels.filter { used.contains($0.key) }
+            )
+        }
+        guardClient.report(healthy: Browsers.isHealthy, lock: request) { [weak self] in self?.apply($0) }
+    }
+
+    private func apply(_ status: GuardStatus?) {
+        guardStatus = status
+        if let status, status.releasedFor > 0 {
+            skippedUntil = Date.now.addingTimeInterval(status.releasedFor)
+            if config.focusEnd != nil { config.focusEnd = nil }
+        }
+        let end = Date.now.addingTimeInterval(status?.remaining ?? 0)
+        if abs(end.timeIntervalSince(lockEnd)) > 2 { lockEnd = end }
+        guard status?.id != lock?.id else { return }
+        lock = status.flatMap { status in
+            FileManager.default.contents(atPath: status.lockFile)
+                .flatMap { try? JSONDecoder().decode(GuardLock.self, from: $0) }
+                .flatMap { $0.id == status.id ? $0 : nil }
+        }
+        breakEnd = nil
+        lockRules = nil
+        Task { await compileLock() }
+    }
+
+    private func compileLock() async {
+        guard let lock else { return }
+        lockRules = await Task.detached { RuleSet(text: lock.rules, mode: lock.mode, channels: lock.channels) }.value
     }
 
     // MARK: Lists
@@ -226,11 +282,17 @@ final class AppModel {
         pendingVideos.insert(video)
         // shortcut: an unknown video stays visible for the few seconds this lookup takes; block first and restore the tab if that leak matters.
         Task {
+            let known = lock?.channels ?? channels
             if let id = try? await YtDlp.channelID(ofVideo: video),
-               let key = rules.allowedChannels.map({ $0.lowercased() }).first(where: { channels[$0]?.id == id }) {
-                channels[key]?.videos.insert(video)
-                report { try Store.save(channels, to: Store.channels) }
-                await compileAll()
+               let key = rules.allowedChannels.map({ $0.lowercased() }).first(where: { known[$0]?.id == id }) {
+                if lock != nil {
+                    lock?.channels[key]?.videos.insert(video)
+                    await compileLock()
+                } else {
+                    channels[key]?.videos.insert(video)
+                    report { try Store.save(channels, to: Store.channels) }
+                    await compileAll()
+                }
             }
             pendingVideos.remove(video)
         }
@@ -272,17 +334,6 @@ final class AppModel {
         await refreshChannels()
         guard config.updatesYtDlp, config.ytDlpChecked ?? .distantPast < Date.now.addingTimeInterval(-7 * 86400) else { return }
         if (try? await YtDlp.update()) != nil { config.ytDlpChecked = .now }
-    }
-
-    // MARK: System
-
-    var opensAtLogin: Bool {
-        get { SMAppService.mainApp.status == .enabled }
-        set {
-            report {
-                if newValue { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
-            }
-        }
     }
 
     private func report(_ work: () throws -> Void) {

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds build/Serenity.app with yt-dlp inside. Pass --install to copy it to /Applications.
+# Builds build/Serenity.app with yt-dlp inside. Pass --install to install it with its root guard (asks for sudo).
 set -eu
 cd "$(dirname "$0")/.."
 . Scripts/sdk.sh
@@ -26,9 +26,10 @@ if [ ! -f "$zip" ]; then
 fi
 cp "$zip" "$app/Contents/Resources/"
 
-codesign --force --sign - "$app"
-if [ "${1:-}" = "--install" ]; then
-  rm -rf /Applications/Serenity.app
-  cp -R "$app" /Applications/
-fi
+cp "$(swift build -c release --show-bin-path)/SerenityGuard" build/serenity-guard
+# The hardened runtime stops other processes from injecting code into the app.
+codesign --force --options runtime --entitlements Scripts/Serenity.entitlements --sign - "$app"
 echo "Built $app"
+if [ "${1:-}" = "--install" ]; then
+  sudo Scripts/install.sh
+fi

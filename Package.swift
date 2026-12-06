@@ -11,6 +11,7 @@ let package = Package(
             dependencies: ["SerenityCore"],
             swiftSettings: [.defaultIsolation(MainActor.self)]
         ),
+        .executableTarget(name: "SerenityGuard", dependencies: ["SerenityCore"]),
         .testTarget(name: "SerenityCoreTests", dependencies: ["SerenityCore"]),
     ]
 )

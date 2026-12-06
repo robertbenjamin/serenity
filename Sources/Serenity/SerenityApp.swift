@@ -48,9 +48,14 @@ struct MenuContent: View {
     var body: some View {
         if let session = model.session {
             Text("\(session.list.name), \(session.list.mode == .block ? "block list" : "allow list")")
+            if let exit = model.guardStatus?.exitRemaining {
+                Text("Unlocks in \(model.remaining(until: Date.now.addingTimeInterval(exit)))")
+            } else if model.lock != nil {
+                Text("Locked by the guard")
+            }
             if let breakEnd = model.breakEnd {
                 Button("End Break (\(model.remaining(until: breakEnd)) left)") { model.endBreak() }
-            } else if model.config.breaksEnabled {
+            } else if model.config.breaksEnabled, model.lock == nil {
                 Button("Take \(model.config.breakMinutes) Minute Break") {
                     model.takeBreak(minutes: model.config.breakMinutes)
                 }
@@ -73,9 +78,11 @@ struct MenuContent: View {
             openSettings()
         }
         .keyboardShortcut(",")
-        Button("Quit Serenity") { NSApp.terminate(nil) }
-            .keyboardShortcut("q")
-            .disabled(model.session != nil)
+        if model.guardStatus == nil {
+            Button("Quit Serenity") { NSApp.terminate(nil) }
+                .keyboardShortcut("q")
+                .disabled(model.session != nil)
+        }
     }
 
     private func openCustom(isBreak: Bool) {

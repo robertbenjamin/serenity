@@ -21,6 +21,7 @@ nonisolated struct Config: Codable, Sendable {
     var updatesYtDlp = true
     var focusEnd: Date?
     var ytDlpChecked: Date?
+    var exitWaitMinutes: Int?
 
     init() {
         let list = BlockList(name: "Distractions")
