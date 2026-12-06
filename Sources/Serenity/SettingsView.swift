@@ -11,7 +11,7 @@ struct SettingsView: View {
             Tab("Lists", systemImage: "list.bullet") { ListSettings(model: model) }
             Tab("Schedule", systemImage: "calendar") { ScheduleSettings(model: model) }
         }
-        .frame(width: 640, height: 460)
+        .frame(width: 520, height: 400)
         .disabled(model.isLocked)
     }
 }
@@ -84,7 +84,7 @@ struct ListSettings: View {
                 .buttonStyle(.borderless)
                 .padding(8)
             }
-            .frame(width: 170)
+            .frame(width: 130)
             Divider()
             if let selected {
                 editor(for: selected)
@@ -188,30 +188,38 @@ struct ScheduleSettings: View {
         VStack(alignment: .leading, spacing: 0) {
             List {
                 ForEach($model.config.schedules) { $schedule in
-                    HStack {
-                        Toggle("Enabled", isOn: $schedule.isEnabled)
-                            .labelsHidden()
-                        ForEach(weekdays, id: \.self) { day in
-                            Toggle(Calendar.current.veryShortWeekdaySymbols[day - 1], isOn: Binding {
-                                schedule.days.contains(day)
-                            } set: { isOn in
-                                if isOn { schedule.days.insert(day) } else { schedule.days.remove(day) }
-                            })
-                            .toggleStyle(.button)
-                            .accessibilityLabel(Calendar.current.weekdaySymbols[day - 1])
+                    VStack(alignment: .leading) {
+                        HStack {
+                            Toggle("Enabled", isOn: $schedule.isEnabled)
+                            ForEach(weekdays, id: \.self) { day in
+                                Toggle(Calendar.current.veryShortWeekdaySymbols[day - 1], isOn: Binding {
+                                    schedule.days.contains(day)
+                                } set: { isOn in
+                                    if isOn { schedule.days.insert(day) } else { schedule.days.remove(day) }
+                                })
+                                .toggleStyle(.button)
+                                .accessibilityLabel(Calendar.current.weekdaySymbols[day - 1])
+                            }
+                            Spacer()
+                            Button("Remove Schedule", systemImage: "minus.circle") {
+                                model.config.schedules.removeAll { $0.id == schedule.id }
+                            }
+                            .labelStyle(.iconOnly)
+                            .buttonStyle(.borderless)
                         }
-                        DatePicker("From", selection: time($schedule.start), displayedComponents: .hourAndMinute)
-                        DatePicker("to", selection: time($schedule.end), displayedComponents: .hourAndMinute)
-                        Picker("List", selection: $schedule.listID) {
-                            ForEach(model.config.lists) { Text($0.name).tag($0.id) }
+                        HStack {
+                            DatePicker("From", selection: time($schedule.start), displayedComponents: .hourAndMinute)
+                            Text("to")
+                            DatePicker("To", selection: time($schedule.end), displayedComponents: .hourAndMinute)
+                            Text("with")
+                            Picker("List", selection: $schedule.listID) {
+                                ForEach(model.config.lists) { Text($0.name).tag($0.id) }
+                            }
+                            .fixedSize()
                         }
-                        Button("Remove Schedule", systemImage: "minus.circle") {
-                            model.config.schedules.removeAll { $0.id == schedule.id }
-                        }
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(.borderless)
                     }
                     .labelsHidden()
+                    .padding(.vertical, 4)
                 }
             }
             .overlay {
