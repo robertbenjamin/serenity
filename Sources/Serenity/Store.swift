@@ -36,8 +36,15 @@ nonisolated enum Store {
     static let channels = root.appending(path: "channels.json")
     static let blockPage = root.appending(path: "blocked.html")
 
-    static func list(_ id: UUID) -> URL {
-        shared.appending(path: "lists/\(id.uuidString).txt")
+    static func list(_ list: BlockList, among lists: [BlockList]) -> URL {
+        func name(_ list: BlockList) -> String {
+            list.name.components(separatedBy: CharacterSet(charactersIn: "/:")).joined(separator: "-")
+                .trimmingCharacters(in: .whitespaces)
+        }
+        var file = name(list)
+        let first = lists.first { name($0).lowercased() == file.lowercased() }
+        if file.isEmpty || file.hasPrefix(".") || first?.id != list.id { file += " \(list.id.uuidString.prefix(4))" }
+        return shared.appending(path: "lists/\(file).txt")
     }
 
     static func readConfig() -> Config? {

@@ -11,7 +11,17 @@ struct Session {
 final class AppModel {
     var config: Config {
         didSet {
-            if !isLoading { write(Store.config) { try Store.save(config, to: Store.config) } }
+            guard !isLoading else { return }
+            let moved = config.lists.compactMap { list -> (old: URL, new: URL, id: UUID)? in
+                guard let before = oldValue.lists.first(where: { $0.id == list.id }) else { return nil }
+                let old = Store.list(before, among: oldValue.lists), new = Store.list(list, among: config.lists)
+                return old == new ? nil : (old, new, list.id)
+            }
+            for move in moved { try? FileManager.default.removeItem(at: move.old) }
+            for move in moved {
+                write(move.new) { try Store.write(Data((texts[move.id] ?? "").utf8), to: move.new) }
+            }
+            write(Store.config) { try Store.save(config, to: Store.config) }
         }
     }
     private(set) var focusEnd = UserDefaults.standard.object(forKey: "focusEnd") as? Date {
@@ -208,7 +218,9 @@ final class AppModel {
         UserDefaults.standard.set(folder.path, forKey: Store.folderKey)
         if Store.readConfig() == nil {
             write(Store.config) { try Store.save(config, to: Store.config) }
-            for (id, text) in texts { report { try Store.write(Data(text.utf8), to: Store.list(id)) } }
+            for (id, text) in texts {
+                if let file = file(id) { report { try Store.write(Data(text.utf8), to: file) } }
+            }
         }
         stamps = [:]
         sync()
@@ -226,9 +238,11 @@ final class AppModel {
                 changed = true
             }
         }
-        for list in config.lists where stamp(Store.list(list.id)) != stamps[Store.list(list.id)] {
-            loadText(list.id)
-            changed = true
+        for list in config.lists {
+            if let file = file(list.id), stamp(file) != stamps[file] {
+                loadText(list.id)
+                changed = true
+            }
         }
         if changed {
             Task {
@@ -239,8 +253,16 @@ final class AppModel {
     }
 
     private func loadText(_ id: UUID) {
-        stamps[Store.list(id)] = stamp(Store.list(id))
-        texts[id] = (try? String(contentsOf: Store.list(id), encoding: .utf8)) ?? texts[id] ?? ""
+        guard let file = file(id) else { return }
+        let modified = stamp(file)
+        let text = try? String(contentsOf: file, encoding: .utf8)
+        // An iCloud file that is still downloading fails to read, so only a successful read counts as loaded.
+        if text != nil || modified == nil { stamps[file] = modified }
+        texts[id] = text ?? texts[id] ?? ""
+    }
+
+    private func file(_ id: UUID) -> URL? {
+        list(id).map { Store.list($0, among: config.lists) }
     }
 
     private func stamp(_ url: URL) -> Date? {
@@ -260,8 +282,8 @@ final class AppModel {
         edits[id]?.cancel()
         edits[id] = Task {
             try? await Task.sleep(for: .milliseconds(400))
-            guard !Task.isCancelled, let list = list(id) else { return }
-            write(Store.list(id)) { try Store.write(Data(text.utf8), to: Store.list(id)) }
+            guard !Task.isCancelled, let list = list(id), let file = file(id) else { return }
+            write(file) { try Store.write(Data(text.utf8), to: file) }
             await compile(list)
             try? await Task.sleep(for: .seconds(2))
             guard !Task.isCancelled else { return }
@@ -283,6 +305,7 @@ final class AppModel {
 
     func removeList(_ id: UUID) {
         guard config.lists.count > 1, let fallback = config.lists.first(where: { $0.id != id }) else { return }
+        if let file = file(id) { try? FileManager.default.trashItem(at: file, resultingItemURL: nil) }
         config.lists.removeAll { $0.id == id }
         if config.defaultListID == id { config.defaultListID = fallback.id }
         for index in config.schedules.indices where config.schedules[index].listID == id {
@@ -291,7 +314,6 @@ final class AppModel {
         edits[id]?.cancel()
         texts[id] = nil
         rules[id] = nil
-        try? FileManager.default.trashItem(at: Store.list(id), resultingItemURL: nil)
     }
 
     func compileAll() async {
