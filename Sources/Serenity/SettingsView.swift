@@ -216,7 +216,7 @@ struct TimePicker: View {
     @Binding var minutes: Int
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 2) {
             Picker("\(label) hour", selection: Binding { minutes / 60 } set: { minutes = $0 * 60 + minutes % 60 }) {
                 ForEach(0..<24, id: \.self) { hour in
                     Text(Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: .now) ?? .now, format: .dateTime.hour())
@@ -245,9 +245,11 @@ struct ScheduleSettings: View {
         VStack(alignment: .leading, spacing: 0) {
             List {
                 ForEach($model.config.schedules) { $schedule in
-                    VStack(alignment: .leading) {
+                    VStack(alignment: .leading, spacing: 10) {
                         HStack {
                             Toggle("Enabled", isOn: $schedule.isEnabled)
+                                .toggleStyle(.switch)
+                                .controlSize(.small)
                             ForEach(weekdays, id: \.self) { day in
                                 Toggle(isOn: Binding {
                                     schedule.days.contains(day)
@@ -278,7 +280,7 @@ struct ScheduleSettings: View {
                         }
                     }
                     .labelsHidden()
-                    .padding(.vertical, 4)
+                    .padding(.vertical, 8)
                     .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                 }
             }
