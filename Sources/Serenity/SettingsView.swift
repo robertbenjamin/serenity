@@ -211,6 +211,23 @@ struct RuleEditor: NSViewRepresentable {
     }
 }
 
+struct DayToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button {
+            configuration.isOn.toggle()
+        } label: {
+            configuration.label
+                .font(.callout.weight(.medium))
+                .frame(width: 24, height: 24)
+                .foregroundStyle(configuration.isOn ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
+                .background(configuration.isOn ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.quaternary), in: .circle)
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(configuration.isOn ? .isSelected : [])
+    }
+}
+
 struct ScheduleSettings: View {
     @Bindable var model: AppModel
 
@@ -223,38 +240,46 @@ struct ScheduleSettings: View {
         VStack(alignment: .leading, spacing: 0) {
             List {
                 ForEach($model.config.schedules) { $schedule in
-                    VStack(alignment: .leading) {
-                        HStack {
+                    Grid(alignment: .leading, verticalSpacing: 8) {
+                        GridRow {
                             Toggle("Enabled", isOn: $schedule.isEnabled)
-                            ForEach(weekdays, id: \.self) { day in
-                                Toggle(Calendar.current.veryShortWeekdaySymbols[day - 1], isOn: Binding {
-                                    schedule.days.contains(day)
-                                } set: { isOn in
-                                    if isOn { schedule.days.insert(day) } else { schedule.days.remove(day) }
-                                })
-                                .toggleStyle(.button)
-                                .accessibilityLabel(Calendar.current.weekdaySymbols[day - 1])
+                            HStack(spacing: 6) {
+                                ForEach(weekdays, id: \.self) { day in
+                                    Toggle(Calendar.current.veryShortWeekdaySymbols[day - 1], isOn: Binding {
+                                        schedule.days.contains(day)
+                                    } set: { isOn in
+                                        if isOn { schedule.days.insert(day) } else { schedule.days.remove(day) }
+                                    })
+                                    .toggleStyle(DayToggleStyle())
+                                    .accessibilityLabel(Calendar.current.weekdaySymbols[day - 1])
+                                }
+                                Spacer()
+                                Button("Remove Schedule", systemImage: "minus.circle") {
+                                    model.config.schedules.removeAll { $0.id == schedule.id }
+                                }
+                                .labelStyle(.iconOnly)
+                                .buttonStyle(.borderless)
                             }
-                            Spacer()
-                            Button("Remove Schedule", systemImage: "minus.circle") {
-                                model.config.schedules.removeAll { $0.id == schedule.id }
-                            }
-                            .labelStyle(.iconOnly)
-                            .buttonStyle(.borderless)
                         }
-                        HStack {
-                            DatePicker("From", selection: time($schedule.start), displayedComponents: .hourAndMinute)
-                            Text("to")
-                            DatePicker("To", selection: time($schedule.end), displayedComponents: .hourAndMinute)
-                            Text("with")
-                            Picker("List", selection: $schedule.listID) {
-                                ForEach(model.config.lists) { Text($0.name).tag($0.id) }
+                        GridRow {
+                            Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                            HStack {
+                                DatePicker("From", selection: time($schedule.start), displayedComponents: .hourAndMinute)
+                                    .fixedSize()
+                                Text("to")
+                                DatePicker("To", selection: time($schedule.end), displayedComponents: .hourAndMinute)
+                                    .fixedSize()
+                                Text("with")
+                                Picker("List", selection: $schedule.listID) {
+                                    ForEach(model.config.lists) { Text($0.name).tag($0.id) }
+                                }
+                                .fixedSize()
                             }
-                            .fixedSize()
                         }
                     }
                     .labelsHidden()
-                    .padding(.vertical, 4)
+                    .padding(.vertical, 6)
+                    .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                 }
             }
             .overlay {
