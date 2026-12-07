@@ -153,9 +153,6 @@ struct ListSettings: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Spacer()
-                if FileManager.default.fileExists(atPath: AppModel.focusConfig.path) {
-                    Button("Import from Focus") { selection = model.importFromFocus() ?? selection }
-                }
                 Button("Import…") { isImporting = true }
             }
         }

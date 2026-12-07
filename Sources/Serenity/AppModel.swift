@@ -309,21 +309,6 @@ final class AppModel {
         return parts.joined(separator: " · ")
     }
 
-    static let focusConfig = URL.applicationSupportDirectory.appending(path: "Focus/default.cfg")
-
-    func importFromFocus() -> UUID? {
-        guard let data = try? Data(contentsOf: Self.focusConfig),
-              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let profile = (root["profiles"] as? [[String: Any]])?.first
-        else {
-            status = "Could not read the Focus settings"
-            return nil
-        }
-        let allows = profile["enableWhitelistWebsites"] as? String == "True"
-        let sites = profile[allows ? "whitelistedWebsites" : "blockedWebsites"] as? [String] ?? []
-        return addList(named: "Focus Import", mode: allows ? .allow : .block, text: sites.joined(separator: "\n"))
-    }
-
     private func compile(_ list: BlockList) async {
         let text = texts[list.id] ?? ""
         let channels = channels
