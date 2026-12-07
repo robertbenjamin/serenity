@@ -63,6 +63,12 @@ import Testing
     #expect(!rules.blocks("https://www.youtube.com/watch?v=abcdefghijk"))
     #expect(!rules.blocks("https://www.youtube.com/shorts/abcdefghijk"))
     #expect(!rules.blocks("https://www.youtube.com/playlist?list=PLxyz"))
+    #expect(!rules.blocks("https://www.youtube.com/channel/UC123/videos"))
+    var byID = channel
+    byID.handle = "@Veritasium"
+    let idRules = RuleSet(text: "youtube.com\n+youtube.com/channel/UC123", mode: .block, channels: ["channel/uc123": byID])
+    #expect(!idRules.blocks("https://www.youtube.com/@veritasium/videos"))
+    #expect(idRules.blocks("https://www.youtube.com/@someoneelse"))
     #expect(!rules.blocks("https://www.youtube.com/watch?v=zzzzzzzzzzz&list=PLxyz"))
     #expect(!rules.blocks("https://www.youtube.com/@veritasium/videos"))
     #expect(Target("https://music.youtube.com/watch?v=abcdefghijk")?.youtube?.video == "abcdefghijk")

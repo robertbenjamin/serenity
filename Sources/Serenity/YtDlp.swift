@@ -22,13 +22,14 @@ nonisolated enum YtDlp {
 
     static func channel(_ key: String) async throws -> ChannelData {
         let url = "https://www.youtube.com/\(key)"
-        let listing = try await run(["--flat-playlist", "--print", "%(id)s %(playlist_channel_id)s", url])
+        let listing = try await run(["--flat-playlist", "--print", "%(id)s %(playlist_channel_id)s %(playlist_uploader_id)s", url])
         var data = ChannelData()
         for line in listing.split(whereSeparator: \.isNewline) {
             let fields = line.split(separator: " ")
             guard let id = fields.first else { continue }
             data.videos.insert(String(id))
             if data.id == nil, fields.count > 1, fields[1] != "NA" { data.id = String(fields[1]) }
+            if data.handle == nil, fields.count > 2, fields[2].hasPrefix("@") { data.handle = String(fields[2]) }
         }
         if let playlists = try? await run(["--flat-playlist", "--print", "id", url + "/playlists"]) {
             data.playlists = Set(playlists.split(whereSeparator: \.isNewline).map(String.init))

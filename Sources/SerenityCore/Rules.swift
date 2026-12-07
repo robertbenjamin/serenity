@@ -6,6 +6,7 @@ public enum ListMode: String, Codable, Sendable, CaseIterable {
 
 public struct ChannelData: Codable, Sendable, Equatable {
     public var id: String?
+    public var handle: String?
     public var videos: Set<String>
     public var playlists: Set<String>
     public var fetched: Date
@@ -113,6 +114,17 @@ struct Matcher: Sendable {
         hosts[rest[..<slash].lowercased(), default: []].append(rest[slash...].lowercased())
     }
 
+    mutating func expand(_ known: [String: ChannelData]) {
+        for key in channels {
+            guard let data = known[key.lowercased()] else { continue }
+            videos.formUnion(data.videos)
+            playlists.formUnion(data.playlists)
+            for path in [data.id.map { "/channel/\($0)" }, data.handle.map { "/\($0)" }] {
+                if let path { hosts["youtube.com", default: []].append(path.lowercased()) }
+            }
+        }
+    }
+
     private mutating func addRegex(_ pattern: String) {
         if let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) {
             regexes.append(regex)
@@ -159,16 +171,8 @@ public struct RuleSet: Sendable {
             }
         }
         allowedChannels = mode == .allow ? entries.channels + exceptions.channels : exceptions.channels
-        for key in entries.channels {
-            guard let data = channels[key.lowercased()] else { continue }
-            entries.videos.formUnion(data.videos)
-            entries.playlists.formUnion(data.playlists)
-        }
-        for key in exceptions.channels {
-            guard let data = channels[key.lowercased()] else { continue }
-            exceptions.videos.formUnion(data.videos)
-            exceptions.playlists.formUnion(data.playlists)
-        }
+        entries.expand(channels)
+        exceptions.expand(channels)
     }
 
     public var channels: [String] { entries.channels + exceptions.channels }
