@@ -211,20 +211,41 @@ struct RuleEditor: NSViewRepresentable {
     }
 }
 
-struct DayToggleStyle: ToggleStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        Button {
-            configuration.isOn.toggle()
-        } label: {
-            configuration.label
-                .font(.callout.weight(.medium))
-                .frame(width: 24, height: 24)
-                .foregroundStyle(configuration.isOn ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
-                .background(configuration.isOn ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.quaternary), in: .circle)
-                .contentShape(.circle)
+struct TimeField: NSViewRepresentable {
+    let label: String
+    @Binding var date: Date
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeNSView(context: Context) -> NSDatePicker {
+        let picker = NSDatePicker()
+        picker.datePickerStyle = .textFieldAndStepper
+        picker.datePickerElements = .hourMinute
+        picker.target = context.coordinator
+        picker.action = #selector(Coordinator.changed(_:))
+        picker.setAccessibilityLabel(label)
+        return picker
+    }
+
+    func updateNSView(_ picker: NSDatePicker, context: Context) {
+        context.coordinator.parent = self
+        if picker.dateValue != date { picker.dateValue = date }
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSDatePicker, context: Context) -> CGSize? {
+        nsView.fittingSize
+    }
+
+    final class Coordinator: NSObject {
+        var parent: TimeField
+
+        init(_ parent: TimeField) {
+            self.parent = parent
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(configuration.isOn ? .isSelected : [])
+
+        @objc func changed(_ picker: NSDatePicker) {
+            parent.date = picker.dateValue
+        }
     }
 }
 
@@ -240,45 +261,40 @@ struct ScheduleSettings: View {
         VStack(alignment: .leading, spacing: 0) {
             List {
                 ForEach($model.config.schedules) { $schedule in
-                    Grid(alignment: .leading, verticalSpacing: 8) {
-                        GridRow {
+                    VStack(alignment: .leading) {
+                        HStack {
                             Toggle("Enabled", isOn: $schedule.isEnabled)
-                            HStack(spacing: 6) {
-                                ForEach(weekdays, id: \.self) { day in
-                                    Toggle(Calendar.current.veryShortWeekdaySymbols[day - 1], isOn: Binding {
-                                        schedule.days.contains(day)
-                                    } set: { isOn in
-                                        if isOn { schedule.days.insert(day) } else { schedule.days.remove(day) }
-                                    })
-                                    .toggleStyle(DayToggleStyle())
-                                    .accessibilityLabel(Calendar.current.weekdaySymbols[day - 1])
+                            ForEach(weekdays, id: \.self) { day in
+                                Toggle(isOn: Binding {
+                                    schedule.days.contains(day)
+                                } set: { isOn in
+                                    if isOn { schedule.days.insert(day) } else { schedule.days.remove(day) }
+                                }) {
+                                    Text(Calendar.current.veryShortWeekdaySymbols[day - 1]).frame(width: 14)
                                 }
-                                Spacer()
-                                Button("Remove Schedule", systemImage: "minus.circle") {
-                                    model.config.schedules.removeAll { $0.id == schedule.id }
-                                }
-                                .labelStyle(.iconOnly)
-                                .buttonStyle(.borderless)
+                                .toggleStyle(.button)
+                                .accessibilityLabel(Calendar.current.weekdaySymbols[day - 1])
                             }
+                            Spacer()
+                            Button("Remove Schedule", systemImage: "minus.circle") {
+                                model.config.schedules.removeAll { $0.id == schedule.id }
+                            }
+                            .labelStyle(.iconOnly)
+                            .buttonStyle(.borderless)
                         }
-                        GridRow {
-                            Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
-                            HStack {
-                                DatePicker("From", selection: time($schedule.start), displayedComponents: .hourAndMinute)
-                                    .fixedSize()
-                                Text("to")
-                                DatePicker("To", selection: time($schedule.end), displayedComponents: .hourAndMinute)
-                                    .fixedSize()
-                                Text("with")
-                                Picker("List", selection: $schedule.listID) {
-                                    ForEach(model.config.lists) { Text($0.name).tag($0.id) }
-                                }
-                                .fixedSize()
+                        HStack {
+                            TimeField(label: "From", date: time($schedule.start))
+                            Text("to")
+                            TimeField(label: "To", date: time($schedule.end))
+                            Text("with")
+                            Picker("List", selection: $schedule.listID) {
+                                ForEach(model.config.lists) { Text($0.name).tag($0.id) }
                             }
+                            .fixedSize()
                         }
                     }
                     .labelsHidden()
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 4)
                     .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                 }
             }
