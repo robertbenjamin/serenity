@@ -211,41 +211,25 @@ struct RuleEditor: NSViewRepresentable {
     }
 }
 
-struct TimeField: NSViewRepresentable {
+struct TimePicker: View {
     let label: String
-    @Binding var date: Date
+    @Binding var minutes: Int
 
-    func makeCoordinator() -> Coordinator { Coordinator(self) }
-
-    func makeNSView(context: Context) -> NSDatePicker {
-        let picker = NSDatePicker()
-        picker.datePickerStyle = .textFieldAndStepper
-        picker.datePickerElements = .hourMinute
-        picker.target = context.coordinator
-        picker.action = #selector(Coordinator.changed(_:))
-        picker.setAccessibilityLabel(label)
-        return picker
-    }
-
-    func updateNSView(_ picker: NSDatePicker, context: Context) {
-        context.coordinator.parent = self
-        if picker.dateValue != date { picker.dateValue = date }
-    }
-
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSDatePicker, context: Context) -> CGSize? {
-        nsView.fittingSize
-    }
-
-    final class Coordinator: NSObject {
-        var parent: TimeField
-
-        init(_ parent: TimeField) {
-            self.parent = parent
+    var body: some View {
+        HStack(spacing: 4) {
+            Picker("\(label) hour", selection: Binding { minutes / 60 } set: { minutes = $0 * 60 + minutes % 60 }) {
+                ForEach(0..<24, id: \.self) { hour in
+                    Text(Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: .now) ?? .now, format: .dateTime.hour())
+                        .tag(hour)
+                }
+            }
+            Picker("\(label) minute", selection: Binding { minutes % 60 / 5 * 5 } set: { minutes = minutes / 60 * 60 + $0 }) {
+                ForEach(Array(stride(from: 0, to: 60, by: 5)), id: \.self) { minute in
+                    Text(":" + minute.formatted(.number.precision(.integerLength(2)))).tag(minute)
+                }
+            }
         }
-
-        @objc func changed(_ picker: NSDatePicker) {
-            parent.date = picker.dateValue
-        }
+        .fixedSize()
     }
 }
 
@@ -283,10 +267,10 @@ struct ScheduleSettings: View {
                             .buttonStyle(.borderless)
                         }
                         HStack {
-                            TimeField(label: "From", date: time($schedule.start))
+                            TimePicker(label: "From", minutes: $schedule.start)
                             Text("to")
-                            TimeField(label: "To", date: time($schedule.end))
-                            Text("with")
+                            TimePicker(label: "To", minutes: $schedule.end)
+                            Spacer()
                             Picker("List", selection: $schedule.listID) {
                                 ForEach(model.config.lists) { Text($0.name).tag($0.id) }
                             }
@@ -308,15 +292,6 @@ struct ScheduleSettings: View {
                 model.config.schedules.append(Schedule(listID: model.config.defaultListID))
             }
             .padding(8)
-        }
-    }
-
-    private func time(_ minutes: Binding<Int>) -> Binding<Date> {
-        Binding {
-            Calendar.current.date(bySettingHour: minutes.wrappedValue / 60, minute: minutes.wrappedValue % 60, second: 0, of: .now) ?? .now
-        } set: { date in
-            let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
-            minutes.wrappedValue = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
         }
     }
 }
