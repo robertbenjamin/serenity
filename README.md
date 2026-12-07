@@ -59,6 +59,7 @@ Without the guard installed, Locked mode only disables the Unfocus button.
 - Another Chromium browser is one more line in `Browsers.names`.
 - [yt-dlp](https://github.com/yt-dlp/yt-dlp) ships inside the app. The installer puts it in the root-owned `/Library/Application Support/Serenity`, and installing again updates it. Without the guard it is unpacked to your own Application Support folder and updates itself weekly.
 - Data lives in `~/Library/Application Support/Serenity`: `config.json`, `lists/*.txt` and `channels.json`.
+- Settings, General, Settings folder moves `config.json` and `lists/` to a folder you pick, such as one in iCloud Drive. Every Mac that points to the same folder shares them, and edits made elsewhere are picked up within a second. Running sessions and `channels.json` stay on each Mac.
 
 ## Limits
 
