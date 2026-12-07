@@ -10,7 +10,12 @@ struct Session {
 @Observable
 final class AppModel {
     var config: Config {
-        didSet { report { try Store.save(config, to: Store.config) } }
+        didSet {
+            if !isLoading { write(Store.config) { try Store.save(config, to: Store.config) } }
+        }
+    }
+    private(set) var focusEnd = UserDefaults.standard.object(forKey: "focusEnd") as? Date {
+        didSet { UserDefaults.standard.set(focusEnd, forKey: "focusEnd") }
     }
     private(set) var texts: [UUID: String] = [:]
     private(set) var rules: [UUID: RuleSet] = [:]
@@ -33,14 +38,15 @@ final class AppModel {
     private var isRefreshing = false
     private var lockRules: RuleSet?
     private var lockEnd = Date.distantPast
+    private var isLoading = false
+    private var stamps: [URL: Date] = [:]
     private let guardClient = GuardClient()
 
     init() {
         config = Store.loadConfig()
         channels = Store.loadChannels()
-        for list in config.lists {
-            texts[list.id] = (try? String(contentsOf: Store.list(list.id), encoding: .utf8)) ?? ""
-        }
+        stamps[Store.config] = stamp(Store.config)
+        for list in config.lists { loadText(list.id) }
         report { try Store.write(Data(Store.blockPageHTML.utf8), to: Store.blockPage) }
         Task {
             await compileAll()
@@ -63,7 +69,7 @@ final class AppModel {
         if let lock {
             return Session(list: BlockList(id: lock.id, name: lock.name, mode: lock.mode), end: lockEnd)
         }
-        if let end = config.focusEnd, end > now, let list = list(config.defaultListID) {
+        if let end = focusEnd, end > now, let list = list(config.defaultListID) {
             return Session(list: list, end: end)
         }
         if let skippedUntil, skippedUntil > now { return nil }
@@ -94,15 +100,15 @@ final class AppModel {
 
     func focus(minutes: Int) {
         config.focusMinutes = minutes
-        config.focusEnd = Date.now.addingTimeInterval(TimeInterval(minutes) * 60)
+        focusEnd = Date.now.addingTimeInterval(TimeInterval(minutes) * 60)
         skippedUntil = nil
         now = .now
     }
 
     func unfocus() {
         guard !isLocked, let session else { return }
-        if config.focusEnd != nil {
-            config.focusEnd = nil
+        if focusEnd != nil {
+            focusEnd = nil
         } else {
             skippedUntil = session.end
         }
@@ -125,7 +131,8 @@ final class AppModel {
 
     private func tick() {
         now = .now
-        if let end = config.focusEnd, end <= now { config.focusEnd = nil }
+        sync()
+        if let end = focusEnd, end <= now { focusEnd = nil }
         if let end = breakEnd, end <= now { breakEnd = nil }
         let active = lock != nil ? lockRules : breakEnd == nil ? session.flatMap { rules[$0.list.id] } : nil
         if active != nil || wasBlocking {
@@ -175,7 +182,7 @@ final class AppModel {
         guardStatus = status
         if let status, status.releasedFor > 0 {
             skippedUntil = Date.now.addingTimeInterval(status.releasedFor)
-            if config.focusEnd != nil { config.focusEnd = nil }
+            if focusEnd != nil { focusEnd = nil }
         }
         let end = Date.now.addingTimeInterval(status?.remaining ?? 0)
         if abs(end.timeIntervalSince(lockEnd)) > 2 { lockEnd = end }
@@ -195,6 +202,56 @@ final class AppModel {
         lockRules = await Task.detached { RuleSet(text: lock.rules, mode: lock.mode, channels: lock.channels) }.value
     }
 
+    // MARK: Sync
+
+    func useFolder(_ folder: URL) {
+        UserDefaults.standard.set(folder.path, forKey: Store.folderKey)
+        if Store.readConfig() == nil {
+            write(Store.config) { try Store.save(config, to: Store.config) }
+            for (id, text) in texts { report { try Store.write(Data(text.utf8), to: Store.list(id)) } }
+        }
+        stamps = [:]
+        sync()
+    }
+
+    private func sync() {
+        guard !isLocked else { return }
+        var changed = false
+        if stamp(Store.config) != stamps[Store.config] {
+            stamps[Store.config] = stamp(Store.config)
+            if let fresh = Store.readConfig() {
+                isLoading = true
+                config = fresh
+                isLoading = false
+                changed = true
+            }
+        }
+        for list in config.lists where stamp(Store.list(list.id)) != stamps[Store.list(list.id)] {
+            loadText(list.id)
+            changed = true
+        }
+        if changed {
+            Task {
+                await compileAll()
+                await refreshChannels()
+            }
+        }
+    }
+
+    private func loadText(_ id: UUID) {
+        stamps[Store.list(id)] = stamp(Store.list(id))
+        texts[id] = (try? String(contentsOf: Store.list(id), encoding: .utf8)) ?? texts[id] ?? ""
+    }
+
+    private func stamp(_ url: URL) -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
+    }
+
+    private func write(_ url: URL, _ work: () throws -> Void) {
+        report(work)
+        stamps[url] = stamp(url)
+    }
+
     // MARK: Lists
 
     func setText(_ text: String, for id: UUID) {
@@ -204,7 +261,7 @@ final class AppModel {
         edits[id] = Task {
             try? await Task.sleep(for: .milliseconds(400))
             guard !Task.isCancelled, let list = list(id) else { return }
-            report { try Store.write(Data(text.utf8), to: Store.list(id)) }
+            write(Store.list(id)) { try Store.write(Data(text.utf8), to: Store.list(id)) }
             await compile(list)
             try? await Task.sleep(for: .seconds(2))
             guard !Task.isCancelled else { return }
@@ -332,8 +389,9 @@ final class AppModel {
 
     private func maintain() async {
         await refreshChannels()
-        guard config.updatesYtDlp, config.ytDlpChecked ?? .distantPast < Date.now.addingTimeInterval(-7 * 86400) else { return }
-        if (try? await YtDlp.update()) != nil { config.ytDlpChecked = .now }
+        let checked = UserDefaults.standard.object(forKey: "ytDlpChecked") as? Date ?? .distantPast
+        guard config.updatesYtDlp, checked < Date.now.addingTimeInterval(-7 * 86400) else { return }
+        if (try? await YtDlp.update()) != nil { UserDefaults.standard.set(Date.now, forKey: "ytDlpChecked") }
     }
 
     private func report(_ work: () throws -> Void) {

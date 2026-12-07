@@ -19,8 +19,6 @@ nonisolated struct Config: Codable, Sendable {
     var lockedMode = false
     var showCountdown = true
     var updatesYtDlp = true
-    var focusEnd: Date?
-    var ytDlpChecked: Date?
     var exitWaitMinutes: Int?
 
     init() {
@@ -32,18 +30,23 @@ nonisolated struct Config: Codable, Sendable {
 
 nonisolated enum Store {
     static let root = URL.applicationSupportDirectory.appending(path: "Serenity")
-    static let config = root.appending(path: "config.json")
+    static let folderKey = "syncFolder"
+    static var shared: URL { UserDefaults.standard.string(forKey: folderKey).map { URL(filePath: $0) } ?? root }
+    static var config: URL { shared.appending(path: "config.json") }
     static let channels = root.appending(path: "channels.json")
     static let blockPage = root.appending(path: "blocked.html")
 
     static func list(_ id: UUID) -> URL {
-        root.appending(path: "lists/\(id.uuidString).txt")
+        shared.appending(path: "lists/\(id.uuidString).txt")
+    }
+
+    static func readConfig() -> Config? {
+        (try? Data(contentsOf: config)).flatMap { try? JSONDecoder().decode(Config.self, from: $0) }
     }
 
     static func loadConfig() -> Config {
-        guard let data = try? Data(contentsOf: config) else { return Config() }
-        if let value = try? JSONDecoder().decode(Config.self, from: data) { return value }
-        try? FileManager.default.moveItem(at: config, to: root.appending(path: "config.unreadable-\(Int(Date.now.timeIntervalSince1970)).json"))
+        if let value = readConfig() { return value }
+        try? FileManager.default.moveItem(at: config, to: shared.appending(path: "config.unreadable-\(Int(Date.now.timeIntervalSince1970)).json"))
         return Config()
     }
 

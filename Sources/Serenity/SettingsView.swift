@@ -18,6 +18,7 @@ struct SettingsView: View {
 
 struct GeneralSettings: View {
     @Bindable var model: AppModel
+    @State private var isChoosingFolder = false
 
     var body: some View {
         Form {
@@ -75,6 +76,15 @@ struct GeneralSettings: View {
             }
             Section("System") {
                 Toggle("Keep the YouTube helper up to date", isOn: $model.config.updatesYtDlp)
+                LabeledContent("Settings folder") {
+                    Text(Store.shared.path(percentEncoded: false))
+                        .lineLimit(1)
+                        .truncationMode(.head)
+                    Button("Choose…") { isChoosingFolder = true }
+                }
+                .fileImporter(isPresented: $isChoosingFolder, allowedContentTypes: [.folder]) { result in
+                    if let folder = try? result.get() { model.useFolder(folder) }
+                }
             }
         }
         .formStyle(.grouped)
