@@ -47,7 +47,7 @@ With Locked mode on, a session is handed to `serenity-guard`, a small service th
 To leave a locked session early:
 
 ```sh
-sudo serenity-guard unlock            # starts the exit wait (30 minutes by default)
+sudo serenity-guard unlock            # starts the exit wait (10 minutes by default)
 sudo serenity-guard unlock --cancel   # changes your mind
 ```
 

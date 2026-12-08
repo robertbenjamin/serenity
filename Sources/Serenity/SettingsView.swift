@@ -37,8 +37,8 @@ struct GeneralSettings: View {
                 Toggle("Locked mode", isOn: $model.config.lockedMode)
                 if model.guardStatus != nil {
                     Stepper(
-                        "Exit wait is \(model.config.exitWaitMinutes ?? 30) minutes",
-                        value: Binding { model.config.exitWaitMinutes ?? 30 } set: { model.config.exitWaitMinutes = $0 },
+                        "Exit wait is \(model.config.exitWaitMinutes ?? 10) minutes",
+                        value: Binding { model.config.exitWaitMinutes ?? 10 } set: { model.config.exitWaitMinutes = $0 },
                         in: 5...240, step: 5
                     )
                 }
@@ -216,20 +216,28 @@ struct TimePicker: View {
     @Binding var minutes: Int
 
     var body: some View {
-        HStack(spacing: 2) {
-            Picker("\(label) hour", selection: Binding { minutes / 60 } set: { minutes = $0 * 60 + minutes % 60 }) {
-                ForEach(0..<24, id: \.self) { hour in
-                    Text(Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: .now) ?? .now, format: .dateTime.hour())
-                        .tag(hour)
+        Menu {
+            ForEach(0..<24, id: \.self) { hour in
+                Menu(time(hour * 60).formatted(.dateTime.hour())) {
+                    ForEach(Array(stride(from: 0, to: 60, by: 5)), id: \.self) { minute in
+                        Button(time(hour * 60 + minute).formatted(date: .omitted, time: .shortened)) {
+                            minutes = hour * 60 + minute
+                        }
+                    }
                 }
             }
-            Picker("\(label) minute", selection: Binding { minutes % 60 / 5 * 5 } set: { minutes = minutes / 60 * 60 + $0 }) {
-                ForEach(Array(stride(from: 0, to: 60, by: 5)), id: \.self) { minute in
-                    Text(":" + minute.formatted(.number.precision(.integerLength(2)))).tag(minute)
-                }
-            }
+        } label: {
+            Text(time(minutes).formatted(date: .omitted, time: .shortened))
+                .monospacedDigit()
+                .frame(width: 74, alignment: .leading)
         }
         .fixedSize()
+        .accessibilityLabel(label)
+        .accessibilityValue(time(minutes).formatted(date: .omitted, time: .shortened))
+    }
+
+    private func time(_ minutes: Int) -> Date {
+        Calendar.current.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: .now) ?? .now
     }
 }
 
@@ -291,7 +299,9 @@ struct ScheduleSettings: View {
             }
             Divider()
             Button("Add Schedule", systemImage: "plus") {
-                model.config.schedules.append(Schedule(listID: model.config.defaultListID))
+                var schedule = Schedule(listID: model.config.defaultListID)
+                schedule.isEnabled = false
+                model.config.schedules.append(schedule)
             }
             .padding(8)
         }

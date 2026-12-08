@@ -178,7 +178,7 @@ final class AppModel {
             let used = Set(rules[session.list.id]?.channels.map { $0.lowercased() } ?? [])
             request = GuardLock(
                 remaining: session.end.timeIntervalSince(now),
-                exitWait: TimeInterval(config.exitWaitMinutes ?? 30) * 60,
+                exitWait: TimeInterval(config.exitWaitMinutes ?? 10) * 60,
                 name: session.list.name,
                 mode: session.list.mode,
                 rules: texts[session.list.id] ?? "",
