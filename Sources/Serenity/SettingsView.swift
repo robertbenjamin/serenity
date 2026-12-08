@@ -7,10 +7,11 @@ struct SettingsView: View {
 
     var body: some View {
         TabView {
-            Tab("General", systemImage: "gearshape") { GeneralSettings(model: model).frame(width: 520, height: 640) }
-            Tab("Lists", systemImage: "list.bullet") { ListSettings(model: model).frame(width: 520, height: 400) }
-            Tab("Schedule", systemImage: "calendar") { ScheduleSettings(model: model).frame(width: 520, height: 400) }
+            Tab("General", systemImage: "gearshape") { GeneralSettings(model: model) }
+            Tab("Lists", systemImage: "list.bullet") { ListSettings(model: model) }
+            Tab("Schedule", systemImage: "calendar") { ScheduleSettings(model: model) }
         }
+        .frame(width: 520, height: 640)
         .disabled(model.isLocked)
     }
 }
