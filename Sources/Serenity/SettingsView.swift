@@ -123,7 +123,8 @@ struct ListSettings: View {
                             }
                             Button("Cancel", role: .cancel) {}
                         } message: {
-                            Text("Its file moves to the Trash. Schedules that use it switch to another list.")
+                            let next = model.config.lists.first { $0.id != selected?.wrappedValue.id }?.name ?? ""
+                            Text("Its file moves to the Trash. Schedules and quick focus that use it switch to “\(next)”.")
                         }
                     Spacer()
                 }
