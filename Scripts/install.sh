@@ -1,14 +1,16 @@
 #!/bin/sh
 # Installs Serenity and its root guard. bundle.sh --install runs this through sudo.
+# Serenity.pkg runs the same script as its postinstall, with build/ next to it.
 set -eu
-cd "$(dirname "$0")/.."
-if [ "$(id -u)" != 0 ] || [ -z "${SUDO_USER:-}" ]; then
+cd "$(dirname "$0")"
+[ -d build ] || cd ..
+if [ "$(id -u)" != 0 ]; then
   echo "Run: Scripts/bundle.sh --install" >&2
   exit 1
 fi
 root="/Library/Application Support/Serenity"
 label=com.robertbenjamin.Serenity
-uid="$(id -u "$SUDO_USER")"
+uid="$(id -u "${SUDO_USER:-$(stat -f %Su /dev/console)}")"
 if [ -f "$root/lock.json" ]; then
   echo "A locked session is running. Install again when it has ended." >&2
   exit 1
@@ -21,6 +23,8 @@ pkill -x Serenity || true
 mkdir -p "$root" /usr/local/bin
 rm -rf /Applications/Serenity.app "$root/yt-dlp"
 ditto build/Serenity.app /Applications/Serenity.app
+# A package stores extended attributes as ._ files, which would break the app's signature.
+find /Applications/Serenity.app -name '._*' -delete
 ditto -x -k build/yt-dlp_macos.zip "$root/yt-dlp"
 install -m 755 build/serenity-guard "$root/serenity-guard"
 ln -sf "$root/serenity-guard" /usr/local/bin/serenity-guard

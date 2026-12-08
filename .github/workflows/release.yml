@@ -1,0 +1,31 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test
+        run: Scripts/test.sh
+      - name: Build the installer
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          plutil -replace CFBundleShortVersionString -string "${TAG#v}" Scripts/Info.plist
+          plutil -replace CFBundleVersion -string "${{ github.run_number }}" Scripts/Info.plist
+          Scripts/bundle.sh --pkg
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" build/Serenity.pkg --repo "$GITHUB_REPOSITORY" --title "Serenity ${TAG#v}" --generate-notes

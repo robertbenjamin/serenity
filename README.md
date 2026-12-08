@@ -22,12 +22,26 @@ One rule per line, in a plain text file per list.
 | `youtube.com/@channel` | A whole YouTube channel |
 | `# note` | Comment |
 
-## Build and install
+## Install
+
+Download `Serenity.pkg` from the [latest release](https://github.com/robertbenjamin/serenity/releases/latest) and open it. It installs the app and its root guard and asks for your password.
+
+The package is not signed by Apple yet. macOS blocks it the first time: open System Settings, Privacy & Security, and click "Open Anyway".
+
+Or install it from the terminal, which skips that step:
+
+```sh
+curl -fsSLO https://github.com/robertbenjamin/serenity/releases/latest/download/Serenity.pkg
+sudo installer -pkg Serenity.pkg -target /
+```
+
+## Build from source
 
 ```sh
 Scripts/test.sh               # tests of the rule engine
 Scripts/bundle.sh             # builds build/Serenity.app
 Scripts/bundle.sh --install   # also installs it with the root guard (asks for your password)
+Scripts/bundle.sh --pkg       # builds the installer build/Serenity.pkg
 sudo Scripts/uninstall.sh     # removes everything except your lists
 ```
 

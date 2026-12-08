@@ -1,5 +1,6 @@
 #!/bin/sh
-# Builds build/Serenity.app with yt-dlp inside. Pass --install to install it with its root guard (asks for sudo).
+# Builds build/Serenity.app with yt-dlp inside. Pass --install to install it with its root guard (asks for sudo),
+# or --pkg to build the installer build/Serenity.pkg.
 set -eu
 cd "$(dirname "$0")/.."
 . Scripts/sdk.sh
@@ -32,4 +33,14 @@ codesign --force --options runtime --entitlements Scripts/Serenity.entitlements 
 echo "Built $app"
 if [ "${1:-}" = "--install" ]; then
   sudo Scripts/install.sh
+fi
+if [ "${1:-}" = "--pkg" ]; then
+  stage=build/pkg
+  rm -rf "$stage"
+  mkdir -p "$stage/build"
+  cp Scripts/install.sh "$stage/postinstall"
+  ditto "$app" "$stage/build/Serenity.app"
+  cp "$zip" build/serenity-guard "$stage/build/"
+  version="$(plutil -extract CFBundleShortVersionString raw Scripts/Info.plist)"
+  pkgbuild --nopayload --scripts "$stage" --identifier com.robertbenjamin.Serenity --version "$version" build/Serenity.pkg
 fi
