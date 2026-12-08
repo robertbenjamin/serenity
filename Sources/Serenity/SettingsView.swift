@@ -7,11 +7,10 @@ struct SettingsView: View {
 
     var body: some View {
         TabView {
-            Tab("General", systemImage: "gearshape") { GeneralSettings(model: model) }
-            Tab("Lists", systemImage: "list.bullet") { ListSettings(model: model) }
-            Tab("Schedule", systemImage: "calendar") { ScheduleSettings(model: model) }
+            Tab("General", systemImage: "gearshape") { GeneralSettings(model: model).frame(width: 520, height: 640) }
+            Tab("Lists", systemImage: "list.bullet") { ListSettings(model: model).frame(width: 520, height: 400) }
+            Tab("Schedule", systemImage: "calendar") { ScheduleSettings(model: model).frame(width: 520, height: 400) }
         }
-        .frame(width: 520, height: 400)
         .disabled(model.isLocked)
     }
 }
@@ -28,58 +27,57 @@ struct GeneralSettings: View {
                     systemImage: "exclamationmark.triangle"
                 )
             }
-            Section("Focus") {
-                Picker("Quick focus uses", selection: $model.config.defaultListID) {
+            Section("Quick Focus") {
+                Picker("List", selection: $model.config.defaultListID) {
                     ForEach(model.config.lists) { Text($0.name).tag($0.id) }
                 }
-                Stepper("Quick focus lasts \(model.config.focusMinutes) minutes", value: $model.config.focusMinutes, in: 1...720)
-                Toggle("Show countdown in menu bar", isOn: $model.config.showCountdown)
-                Toggle("Locked mode", isOn: $model.config.lockedMode)
-                if model.guardStatus != nil {
-                    Stepper(
-                        "Exit wait is \(model.config.exitWaitMinutes ?? 10) minutes",
-                        value: Binding { model.config.exitWaitMinutes ?? 10 } set: { model.config.exitWaitMinutes = $0 },
-                        in: 5...240, step: 5
-                    )
+                LabeledContent("Length") {
+                    NumberField(label: "Minutes of focus", value: $model.config.focusMinutes, range: 1...720)
+                    Text("minutes")
                 }
-                Text(model.guardStatus != nil
-                    ? "The guard enforces locked sessions: no breaks, no changes, and browsers quit if Serenity is stopped. To leave early, run sudo serenity-guard unlock and wait."
-                    : "While a session runs, you cannot stop it or change settings. The guard is not installed, so quitting Serenity still ends the block.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                Toggle("Show countdown in menu bar", isOn: $model.config.showCountdown)
             }
             Section("Breaks") {
                 Toggle("Allow breaks", isOn: $model.config.breaksEnabled)
                 Group {
-                    Stepper("Quick break lasts \(model.config.breakMinutes) minutes", value: $model.config.breakMinutes, in: 1...120)
+                    LabeledContent("Quick break") {
+                        NumberField(label: "Minutes of break", value: $model.config.breakMinutes, range: 1...120)
+                        Text("minutes")
+                    }
                     LabeledContent("Break budget") {
-                        HStack(spacing: 6) {
-                            TextField("Minutes of break", value: $model.config.breakAllowanceMinutes, format: .number)
-                                .frame(width: 44)
-                            Text("minutes every")
-                            TextField("Hours", value: $model.config.breakPeriodHours, format: .number)
-                                .frame(width: 36)
-                            Text(model.config.breakPeriodHours == 1 ? "hour" : "hours")
-                        }
-                        .labelsHidden()
-                        .multilineTextAlignment(.trailing)
-                        .textFieldStyle(.roundedBorder)
-                    }
-                    .onChange(of: model.config.breakAllowanceMinutes) { _, value in
-                        model.config.breakAllowanceMinutes = min(max(value, 1), 240)
-                    }
-                    .onChange(of: model.config.breakPeriodHours) { _, value in
-                        model.config.breakPeriodHours = min(max(value, 1), 24)
+                        NumberField(label: "Minutes of break", value: $model.config.breakAllowanceMinutes, range: 1...240)
+                        Text("minutes every")
+                        NumberField(label: "Hours", value: $model.config.breakPeriodHours, range: 1...24)
+                        Text(model.config.breakPeriodHours == 1 ? "hour" : "hours")
                     }
                 }
                 .disabled(!model.config.breaksEnabled)
             }
+            Section {
+                Toggle("Locked mode", isOn: $model.config.lockedMode)
+                if model.guardStatus != nil {
+                    LabeledContent("Exit wait") {
+                        NumberField(
+                            label: "Minutes of wait",
+                            value: Binding { model.config.exitWaitMinutes ?? 10 } set: { model.config.exitWaitMinutes = $0 },
+                            range: 5...240
+                        )
+                        Text("minutes")
+                    }
+                }
+            } header: {
+                Text("Lock")
+            } footer: {
+                Text(model.guardStatus != nil
+                    ? "The guard enforces locked sessions: no breaks, no changes, and browsers quit if Serenity is stopped. To leave early, unlock with your admin password and wait."
+                    : "While a session runs, you cannot stop it or change settings. The guard is not installed, so quitting Serenity still ends the block.")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             Section("System") {
                 Toggle("Keep the YouTube helper up to date", isOn: $model.config.updatesYtDlp)
                 LabeledContent("Settings folder") {
-                    Text(Store.shared.path(percentEncoded: false))
-                        .lineLimit(1)
-                        .truncationMode(.head)
+                    Text(Store.shared.pathComponents.suffix(2).joined(separator: "/"))
+                        .help(Store.shared.path(percentEncoded: false))
                     Button("Choose…") { isChoosingFolder = true }
                 }
                 .fileImporter(isPresented: $isChoosingFolder, allowedContentTypes: [.folder]) { result in
@@ -88,6 +86,26 @@ struct GeneralSettings: View {
             }
         }
         .formStyle(.grouped)
+        .onAppear {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                for window in NSApp.windows where window.firstResponder is NSTextView { window.makeFirstResponder(nil) }
+            }
+        }
+    }
+}
+
+struct NumberField: View {
+    var label: String
+    @Binding var value: Int
+    var range: ClosedRange<Int>
+
+    var body: some View {
+        TextField(label, value: $value, format: .number)
+            .labelsHidden()
+            .multilineTextAlignment(.trailing)
+            .textFieldStyle(.roundedBorder)
+            .frame(width: 44)
+            .onChange(of: value) { _, new in value = min(max(new, range.lowerBound), range.upperBound) }
     }
 }
 
