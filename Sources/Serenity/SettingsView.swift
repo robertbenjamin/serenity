@@ -104,16 +104,8 @@ struct ListSettings: View {
     var body: some View {
         HStack(spacing: 0) {
             List(model.config.lists, selection: Binding { selection ?? model.config.lists.first?.id } set: { selection = $0 }) { list in
-                HStack {
-                    Label(list.name, systemImage: list.mode == .block ? "nosign" : "checkmark.circle")
-                    Spacer()
-                    if model.drafts[list.id] != nil {
-                        Circle()
-                            .frame(width: 6, height: 6)
-                            .foregroundStyle(.secondary)
-                            .accessibilityLabel("Edited")
-                    }
-                }
+                Label(list.name, systemImage: list.mode == .block ? "nosign" : "checkmark.circle")
+                    .badge(model.drafts[list.id] == nil ? nil : Text("Edited"))
             }
             .listStyle(.sidebar)
             .safeAreaInset(edge: .bottom) {
@@ -132,7 +124,7 @@ struct ListSettings: View {
                 .buttonStyle(.borderless)
                 .padding(10)
             }
-            .frame(width: 150)
+            .frame(width: 176)
             Divider()
             if let selected {
                 editor(for: selected)
