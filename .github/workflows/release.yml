@@ -28,4 +28,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" build/Serenity.pkg --repo "$GITHUB_REPOSITORY" --title "Serenity ${TAG#v}" --generate-notes
+        run: |
+          notes="Notes/${TAG#v}.md"
+          [ -f "$notes" ] || notes=/dev/null
+          gh release create "$TAG" build/Serenity.pkg --repo "$GITHUB_REPOSITORY" --title "Serenity ${TAG#v}" \
+            --notes-file "$notes" --generate-notes
