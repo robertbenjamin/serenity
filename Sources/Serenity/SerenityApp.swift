@@ -59,16 +59,9 @@ struct MenuContent: View {
 
     var body: some View {
         if let session = model.session {
-            Text("\(session.list.name), \(session.list.mode == .block ? "block list" : "allow list")")
-            if let exit = model.guardStatus?.exitRemaining {
-                Text("Unlocks in \(model.remaining(until: Date.now.addingTimeInterval(exit)))")
-                Button("Cancel Unlock…") { model.requestUnlock(cancel: true) }
-            } else if model.lock != nil {
-                Text("Locked by the guard")
-                Button("Unlock with Password…") { model.requestUnlock() }
-            }
+            Text(session.list.name)
             if let breakEnd = model.breakEnd {
-                Button("End Break (\(model.remaining(until: breakEnd)) left)") { model.endBreak() }
+                Button("End Break (\(model.remaining(until: breakEnd)) Left)") { model.endBreak() }
             } else if model.canTakeBreaks {
                 let minutes = min(model.config.breakMinutes, Int(model.breakAllowance / 60))
                 if minutes > 0 {
@@ -82,10 +75,17 @@ struct MenuContent: View {
                     .disabled(minutes < 1)
             }
             Divider()
-            Button("End Focus (\(model.remaining(until: session.end)) left)") { model.unfocus() }
+            Button("End Focus (\(model.remaining(until: session.end)) Left)") { model.unfocus() }
                 .disabled(model.isLocked)
+            if let exit = model.guardStatus?.exitRemaining {
+                Button("Cancel Unlock (\(model.remaining(until: model.now.addingTimeInterval(exit))) Left)…") {
+                    model.requestUnlock(cancel: true)
+                }
+            } else if model.lock != nil {
+                Button("Unlock with Password…") { model.requestUnlock() }
+            }
         } else {
-            Button("Focus for \(model.config.focusMinutes) Minutes") {
+            Button("Focus for \(model.config.focusMinutes) \(model.config.focusMinutes == 1 ? "Minute" : "Minutes")") {
                 model.focus(minutes: model.config.focusMinutes)
             }
             Button("Custom Focus…") { openCustom(isBreak: false) }
