@@ -365,33 +365,36 @@ struct ScheduleSettings: View {
                 VStack(spacing: 10) {
                     ForEach($model.config.schedules) { $schedule in
                         GroupBox {
-                            VStack(spacing: 10) {
-                                HStack {
-                                    Picker("List", selection: $schedule.listID) {
-                                        ForEach(model.config.lists) { Text($0.name).tag($0.id) }
+                            Grid(horizontalSpacing: 12, verticalSpacing: 10) {
+                                GridRow {
+                                    HStack {
+                                        Picker("List", selection: $schedule.listID) {
+                                            ForEach(model.config.lists) { Text($0.name).tag($0.id) }
+                                        }
+                                        .fixedSize()
+                                        Spacer(minLength: 0)
+                                        TimeField(label: "From", minutes: $schedule.start)
+                                        Text("to")
+                                        TimeField(label: "To", minutes: $schedule.end)
                                     }
-                                    .fixedSize()
-                                    TimeField(label: "From", minutes: $schedule.start)
-                                    Text("to")
-                                    TimeField(label: "To", minutes: $schedule.end)
-                                    Spacer()
                                     Toggle("Enabled", isOn: $schedule.isEnabled)
                                         .toggleStyle(.switch)
                                         .controlSize(.small)
                                 }
-                                HStack(spacing: 6) {
-                                    ForEach(weekdays, id: \.self) { day in
-                                        Toggle(isOn: Binding {
-                                            schedule.days.contains(day)
-                                        } set: { isOn in
-                                            if isOn { schedule.days.insert(day) } else { schedule.days.remove(day) }
-                                        }) {
-                                            Text(Calendar.current.veryShortWeekdaySymbols[day - 1]).frame(width: 14)
+                                GridRow {
+                                    HStack(spacing: 6) {
+                                        ForEach(weekdays, id: \.self) { day in
+                                            Toggle(isOn: Binding {
+                                                schedule.days.contains(day)
+                                            } set: { isOn in
+                                                if isOn { schedule.days.insert(day) } else { schedule.days.remove(day) }
+                                            }) {
+                                                Text(Calendar.current.veryShortWeekdaySymbols[day - 1]).frame(maxWidth: .infinity)
+                                            }
+                                            .toggleStyle(.button)
+                                            .accessibilityLabel(Calendar.current.weekdaySymbols[day - 1])
                                         }
-                                        .toggleStyle(.button)
-                                        .accessibilityLabel(Calendar.current.weekdaySymbols[day - 1])
                                     }
-                                    Spacer()
                                     Button("Remove Schedule", systemImage: "trash") {
                                         model.config.schedules.removeAll { $0.id == schedule.id }
                                     }
@@ -400,11 +403,16 @@ struct ScheduleSettings: View {
                                 }
                             }
                             .labelsHidden()
-                            .padding(6)
+                            .padding(8)
                         }
                     }
                 }
                 .padding(16)
+            }
+            .onAppear {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                    for window in NSApp.windows where window.firstResponder is NSDatePicker { window.makeFirstResponder(nil) }
+                }
             }
             .overlay {
                 if model.config.schedules.isEmpty {
