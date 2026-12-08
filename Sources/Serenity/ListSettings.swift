@@ -46,6 +46,7 @@ struct ListSettings: View {
                 .buttonStyle(.borderless)
                 .tint(nil)
                 .padding(Layout.bar)
+                .disabled(model.isLocked)
             }
             .frame(width: sidebarWidth.clamped(to: sidebarRange))
             Divider()
@@ -74,9 +75,11 @@ struct ListSettings: View {
             TextField("List name", text: draft.name)
                 .labelsHidden()
                 .textFieldStyle(.roundedBorder)
+                .disabled(model.isLocked)
             ModePicker(mode: draft.mode)
+                .disabled(model.isLocked)
 
-            RuleEditor(text: draft.text)
+            RuleEditor(text: draft.text, isEditable: !model.isLocked)
                 .id(id)
                 .clipShape(.rect(cornerRadius: 6))
                 .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(.separator) }
@@ -102,6 +105,7 @@ struct ListSettings: View {
                 .buttonStyle(.borderedProminent)
                 .disabled(!isEdited)
             }
+            .disabled(model.isLocked)
         }
         .confirmationDialog("“\(list.wrappedValue.name)” is blocking right now", isPresented: $isConfirming) {
             Button("Save and Apply Now") { model.save(id) }

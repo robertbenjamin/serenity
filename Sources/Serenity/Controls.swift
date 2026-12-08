@@ -163,6 +163,7 @@ struct ModePicker: NSViewRepresentable {
 
 struct RuleEditor: NSViewRepresentable {
     @Binding var text: String
+    var isEditable = true
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -191,8 +192,9 @@ struct RuleEditor: NSViewRepresentable {
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         context.coordinator.parent = self
-        guard let view = scroll.documentView as? NSTextView, view.string != text else { return }
-        view.string = text
+        guard let view = scroll.documentView as? NSTextView else { return }
+        view.isEditable = isEditable
+        if view.string != text { view.string = text }
     }
 
     final class Coordinator: NSObject, NSTextViewDelegate, NSTextStorageDelegate {

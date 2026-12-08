@@ -76,6 +76,7 @@ struct ScheduleSettings: View {
                     }
                 }
                 .padding(Layout.margin)
+                .disabled(model.isLocked)
             }
             .confirmationDialog(pendingTitle, isPresented: Binding { pending != nil } set: { if !$0 { pending = nil } }) {
                 Button(pending?.new == nil ? "Remove" : pendingWinner == nil ? "Stop Blocking Now" : "Start Blocking Now",
@@ -101,6 +102,7 @@ struct ScheduleSettings: View {
             .buttonStyle(.borderless)
             .tint(nil)
             .padding(Layout.bar)
+            .disabled(model.isLocked)
         }
     }
 }

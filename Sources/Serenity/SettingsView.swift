@@ -12,6 +12,5 @@ struct SettingsView: View {
         .background(WindowTitle(title: "Serenity"))
         .tint(.serenity)
         .frame(width: 520, height: 500)
-        .disabled(model.isLocked)
     }
 }
