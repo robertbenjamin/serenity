@@ -12,6 +12,18 @@ struct GeneralSettings: View {
                     systemImage: "exclamationmark.triangle"
                 )
             }
+            Section {
+                HStack(spacing: 12) {
+                    Image(nsImage: NSApp.applicationIconImage)
+                        .resizable()
+                        .frame(width: 40, height: 40)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Serenity").font(.headline)
+                        Text("Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")").hint()
+                    }
+                }
+            }
             Section("Quick Focus") {
                 Picker("List", selection: $model.config.defaultListID) {
                     ForEach(model.config.lists) { Text($0.name).tag($0.id) }

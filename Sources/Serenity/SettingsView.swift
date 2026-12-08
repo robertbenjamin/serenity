@@ -9,6 +9,7 @@ struct SettingsView: View {
             Tab("Lists", systemImage: "list.bullet") { ListSettings(model: model) }
             Tab("Schedule", systemImage: "calendar") { ScheduleSettings(model: model) }
         }
+        .background(WindowTitle(title: "Serenity"))
         .frame(width: 520, height: 500)
         .disabled(model.isLocked)
     }

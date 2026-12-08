@@ -35,6 +35,37 @@ extension View {
     }
 }
 
+/// A settings window takes the name of its selected tab as its title. This keeps one fixed title.
+struct WindowTitle: NSViewRepresentable {
+    let title: String
+
+    func makeNSView(context: Context) -> NSView { Holder(title: title) }
+
+    func updateNSView(_ view: NSView, context: Context) {}
+
+    final class Holder: NSView {
+        private let title: String
+        private var observation: NSKeyValueObservation?
+
+        init(title: String) {
+            self.title = title
+            super.init(frame: .zero)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { fatalError() }
+
+        override func viewDidMoveToWindow() {
+            let title = title
+            observation = window?.observe(\.title, options: [.initial, .new]) { window, _ in
+                MainActor.assumeIsolated {
+                    if window.title != title { window.title = title }
+                }
+            }
+        }
+    }
+}
+
 struct NumberField: View {
     var label: String
     @Binding var value: Int
