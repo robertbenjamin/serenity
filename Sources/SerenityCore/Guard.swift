@@ -102,13 +102,17 @@ public struct BrowserWatch: Sendable {
     }
 
     /// The blocker reported. A process counts as unreadable from the first report in a row that names it.
+    /// The guard closes processes as root, so a name that is not in the table is ignored.
     public mutating func report(unreadable names: [String], at now: ContinuousClock.Instant) {
         lastReport = now
-        unreadable = Dictionary(uniqueKeysWithValues: Set(names).map { ($0, unreadable[$0] ?? now) })
+        let browsers = Set(names).intersection(Browser.supported.map(\.process))
+        unreadable = Dictionary(uniqueKeysWithValues: browsers.map { ($0, unreadable[$0] ?? now) })
     }
 
+    /// Enforcing starts: a lock began or a break ended. What was unreadable before gets the full patience again.
     public mutating func restart(at now: ContinuousClock.Instant) {
         lastReport = now
+        unreadable = unreadable.mapValues { _ in now }
     }
 
     /// The blocker has not reported for too long: it was quit or it hangs.

@@ -10,6 +10,7 @@ private extension Browser {
 enum Browsers {
     private static let known = Dictionary(uniqueKeysWithValues: Browser.supported.map { ($0.process, $0) })
     private static var running: [String: Browser] = [:]
+    private static var seen: [String: Browser] = [:]
     private static var access: [String: Bool] = [:]
     private static var asking: Set<String> = []
     private static var readers: [String: NSAppleScript] = [:]
@@ -24,10 +25,12 @@ enum Browsers {
                   let browser = known[process] else { continue }
             running[id] = browser
         }
+        seen.merge(running) { $1 }
     }
 
+    /// Names of the browsers that Serenity may not read. A browser stays listed after the guard closed it.
     static var denied: [String] {
-        running.filter { access[$0.key] == false }.map(\.value.name).sorted()
+        Set(seen.filter { access[$0.key] == false }.map(\.value.name)).sorted()
     }
 
     /// Process names of the running browsers whose tabs cannot be read or moved right now.

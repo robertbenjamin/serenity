@@ -53,6 +53,7 @@ final class Guard {
             request.breaks = nil
             request.breakRemaining = nil
             lock = request
+            watch.restart(at: clock.now)
             try? FileManager.default.removeItem(atPath: unlockFile)
             save()
             print("Locked \(request.name) for \(Int(request.remaining)) s")

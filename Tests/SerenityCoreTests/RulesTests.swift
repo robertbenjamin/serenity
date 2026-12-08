@@ -185,6 +185,15 @@ import Testing
     #expect(!watch.isSilent(at: start + .seconds(43)))
     #expect(watch.isSilent(at: start + .seconds(44)))
     #expect(watch.toClose(at: start + .seconds(44)) == unsupported.union(processes))
+
+    var asked = BrowserWatch(at: start)
+    asked.report(unreadable: ["Arc", "loginwindow"], at: start)
+    asked.report(unreadable: ["Arc", "loginwindow"], at: start + .seconds(60))
+    #expect(asked.toClose(at: start + .seconds(60)) == unsupported.union(["Arc"]))
+    asked.restart(at: start + .seconds(60))
+    #expect(asked.toClose(at: start + .seconds(80)) == unsupported)
+    asked.report(unreadable: ["Arc"], at: start + .seconds(81))
+    #expect(asked.toClose(at: start + .seconds(81)) == unsupported.union(["Arc"]))
 }
 
 @Test func browserThatKeepsABlockedPageInFrontIsStuck() {
