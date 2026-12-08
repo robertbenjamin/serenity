@@ -357,53 +357,54 @@ struct TimeField: NSViewRepresentable {
 struct ScheduleSettings: View {
     @Bindable var model: AppModel
 
-    private var weekdays: [Int] {
-        let first = Calendar.current.firstWeekday
-        return (0..<7).map { (first - 1 + $0) % 7 + 1 }
-    }
+    private let weekdays = [2, 3, 4, 5, 6, 7, 1]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            List {
-                ForEach($model.config.schedules) { $schedule in
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack {
-                            Toggle("Enabled", isOn: $schedule.isEnabled)
-                                .toggleStyle(.switch)
-                                .controlSize(.small)
-                            ForEach(weekdays, id: \.self) { day in
-                                Toggle(isOn: Binding {
-                                    schedule.days.contains(day)
-                                } set: { isOn in
-                                    if isOn { schedule.days.insert(day) } else { schedule.days.remove(day) }
-                                }) {
-                                    Text(Calendar.current.veryShortWeekdaySymbols[day - 1]).frame(width: 14)
+            ScrollView {
+                VStack(spacing: 10) {
+                    ForEach($model.config.schedules) { $schedule in
+                        GroupBox {
+                            VStack(spacing: 10) {
+                                HStack {
+                                    Picker("List", selection: $schedule.listID) {
+                                        ForEach(model.config.lists) { Text($0.name).tag($0.id) }
+                                    }
+                                    .fixedSize()
+                                    TimeField(label: "From", minutes: $schedule.start)
+                                    Text("to")
+                                    TimeField(label: "To", minutes: $schedule.end)
+                                    Spacer()
+                                    Toggle("Enabled", isOn: $schedule.isEnabled)
+                                        .toggleStyle(.switch)
+                                        .controlSize(.small)
                                 }
-                                .toggleStyle(.button)
-                                .accessibilityLabel(Calendar.current.weekdaySymbols[day - 1])
+                                HStack(spacing: 6) {
+                                    ForEach(weekdays, id: \.self) { day in
+                                        Toggle(isOn: Binding {
+                                            schedule.days.contains(day)
+                                        } set: { isOn in
+                                            if isOn { schedule.days.insert(day) } else { schedule.days.remove(day) }
+                                        }) {
+                                            Text(Calendar.current.veryShortWeekdaySymbols[day - 1]).frame(width: 14)
+                                        }
+                                        .toggleStyle(.button)
+                                        .accessibilityLabel(Calendar.current.weekdaySymbols[day - 1])
+                                    }
+                                    Spacer()
+                                    Button("Remove Schedule", systemImage: "trash") {
+                                        model.config.schedules.removeAll { $0.id == schedule.id }
+                                    }
+                                    .labelStyle(.iconOnly)
+                                    .buttonStyle(.borderless)
+                                }
                             }
-                            Spacer()
-                            Button("Remove Schedule", systemImage: "minus.circle") {
-                                model.config.schedules.removeAll { $0.id == schedule.id }
-                            }
-                            .labelStyle(.iconOnly)
-                            .buttonStyle(.borderless)
-                        }
-                        HStack {
-                            TimeField(label: "From", minutes: $schedule.start)
-                            Text("to")
-                            TimeField(label: "To", minutes: $schedule.end)
-                            Spacer()
-                            Picker("List", selection: $schedule.listID) {
-                                ForEach(model.config.lists) { Text($0.name).tag($0.id) }
-                            }
-                            .fixedSize()
+                            .labelsHidden()
+                            .padding(6)
                         }
                     }
-                    .labelsHidden()
-                    .padding(.vertical, 8)
-                    .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                 }
+                .padding(16)
             }
             .overlay {
                 if model.config.schedules.isEmpty {
