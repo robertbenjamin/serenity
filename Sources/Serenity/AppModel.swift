@@ -2,7 +2,8 @@ import Foundation
 import Observation
 import SerenityCore
 
-struct Draft {
+struct Draft: Equatable {
+    var name: String
     var text: String
     var mode: ListMode
 }
@@ -42,7 +43,7 @@ final class AppModel {
     private(set) var guardStatus: GuardStatus?
     private(set) var lock: GuardLock?
     var customIsBreak = false
-    var drafts: [UUID: Draft] = [:]
+    private(set) var drafts: [UUID: Draft] = [:]
 
     private var breaks: [(start: Date, length: TimeInterval)] = []
     private var skippedUntil: Date?
@@ -313,13 +314,21 @@ final class AppModel {
     }
 
     func draft(_ id: UUID) -> Draft {
-        drafts[id] ?? Draft(text: texts[id] ?? "", mode: list(id)?.mode ?? .block)
+        drafts[id] ?? saved(id)
+    }
+
+    func setDraft(_ draft: Draft?, for id: UUID) {
+        drafts[id] = draft == saved(id) ? nil : draft
     }
 
     func append(_ lines: String, toDraftOf id: UUID) {
         var draft = draft(id)
         draft.text += (draft.text.isEmpty || draft.text.hasSuffix("\n") ? "" : "\n") + lines
-        drafts[id] = draft
+        setDraft(draft, for: id)
+    }
+
+    private func saved(_ id: UUID) -> Draft {
+        Draft(name: list(id)?.name ?? "", text: texts[id] ?? "", mode: list(id)?.mode ?? .block)
     }
 
     func isBlocking(with id: UUID) -> Bool {
@@ -328,7 +337,10 @@ final class AppModel {
 
     func save(_ id: UUID) {
         guard let draft = drafts.removeValue(forKey: id), let index = config.lists.firstIndex(where: { $0.id == id }) else { return }
-        if config.lists[index].mode != draft.mode { config.lists[index].mode = draft.mode }
+        var list = config.lists[index]
+        list.name = draft.name
+        list.mode = draft.mode
+        if list != config.lists[index] { config.lists[index] = list }
         setText(draft.text, for: id)
         Task { await compileAll() }
     }

@@ -142,10 +142,10 @@ struct ListSettings: View {
 
     private func editor(for list: Binding<BlockList>) -> some View {
         let id = list.wrappedValue.id
-        let draft = Binding { model.draft(id) } set: { model.drafts[id] = $0 }
+        let draft = Binding { model.draft(id) } set: { model.setDraft($0, for: id) }
         let isEdited = model.drafts[id] != nil
         return VStack(alignment: .leading, spacing: 10) {
-            TextField("List name", text: list.name)
+            TextField("List name", text: draft.name)
                 .labelsHidden()
                 .textFieldStyle(.roundedBorder)
             ModePicker(mode: draft.mode)
@@ -166,7 +166,7 @@ struct ListSettings: View {
             HStack {
                 Button("Import…") { isImporting = true }
                 Spacer()
-                Button("Revert") { model.drafts[id] = nil }
+                Button("Revert") { model.setDraft(nil, for: id) }
                     .disabled(!isEdited)
                 Button("Save") {
                     if model.isBlocking(with: id) { isConfirming = true } else { model.save(id) }
