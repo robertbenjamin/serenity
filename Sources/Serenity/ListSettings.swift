@@ -44,6 +44,7 @@ struct ListSettings: View {
                 }
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
+                .tint(nil)
                 .padding(Layout.bar)
             }
             .frame(width: sidebarWidth.clamped(to: sidebarRange))
@@ -89,8 +90,10 @@ struct ListSettings: View {
             .hint()
             HStack {
                 Button("Import…") { isImporting = true }
+                    .tint(nil)
                 Spacer()
                 Button("Revert") { model.setDraft(nil, for: id) }
+                    .tint(nil)
                     .disabled(!isEdited)
                 Button("Save") {
                     if model.isBlocking(with: id) { isConfirming = true } else { model.save(id) }

@@ -10,6 +10,7 @@ struct SettingsView: View {
             Tab("Schedule", systemImage: "calendar") { ScheduleSettings(model: model) }
         }
         .background(WindowTitle(title: "Serenity"))
+        .tint(.serenity)
         .frame(width: 520, height: 500)
         .disabled(model.isLocked)
     }

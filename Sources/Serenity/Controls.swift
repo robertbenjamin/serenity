@@ -18,6 +18,19 @@ extension View {
     }
 }
 
+extension NSColor {
+    /// The leaf green of the app icon: darker on light backgrounds, lighter on dark ones.
+    static let serenity = NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? NSColor(srgbRed: 0x4C / 255, green: 0xC3 / 255, blue: 0x8A / 255, alpha: 1)
+            : NSColor(srgbRed: 0x1F / 255, green: 0x8A / 255, blue: 0x63 / 255, alpha: 1)
+    }
+}
+
+extension Color {
+    static let serenity = Color(nsColor: .serenity)
+}
+
 extension Date {
     var timeText: String { formatted(date: .omitted, time: .shortened) }
 }
@@ -62,6 +75,31 @@ struct WindowTitle: NSViewRepresentable {
                     if window.title != title { window.title = title }
                 }
             }
+            DispatchQueue.main.async { self.addLogo() }
+        }
+
+        private func addLogo() {
+            guard let bar = window?.standardWindowButton(.closeButton)?.superview,
+                  let label = Self.label(titled: title, in: bar), let parent = label.superview,
+                  !parent.subviews.contains(where: { $0.identifier == Self.logoID }),
+                  let leaf = NSImage(systemSymbolName: "leaf.fill", accessibilityDescription: nil) else { return }
+            let logo = NSImageView(image: leaf)
+            logo.identifier = Self.logoID
+            logo.symbolConfiguration = .init(pointSize: 12, weight: .semibold)
+            logo.contentTintColor = .serenity
+            logo.translatesAutoresizingMaskIntoConstraints = false
+            parent.addSubview(logo)
+            NSLayoutConstraint.activate([
+                logo.trailingAnchor.constraint(equalTo: label.leadingAnchor, constant: -5),
+                logo.centerYAnchor.constraint(equalTo: label.centerYAnchor),
+            ])
+        }
+
+        private static let logoID = NSUserInterfaceItemIdentifier("serenity-logo")
+
+        private static func label(titled title: String, in view: NSView) -> NSTextField? {
+            if let field = view as? NSTextField, field.stringValue == title { return field }
+            return view.subviews.lazy.compactMap { label(titled: title, in: $0) }.first
         }
     }
 }
@@ -96,6 +134,7 @@ struct ModePicker: NSViewRepresentable {
         // SwiftUI's segmented picker cannot fill the width on macOS.
         control.segmentDistribution = .fillEqually
         control.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        control.selectedSegmentBezelColor = .serenity
         control.setAccessibilityLabel("Mode")
         return control
     }

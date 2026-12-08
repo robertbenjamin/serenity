@@ -42,7 +42,7 @@ struct ScheduleSettings: View {
         if let breakEnd = model.breakEnd {
             return .init(text: "On a break until \(breakEnd.timeText)", color: .orange)
         }
-        return .init(text: "Active until \(end.timeText)", color: .green)
+        return .init(text: "Active until \(end.timeText)", color: .serenity)
     }
 
     private var pendingTitle: String {
@@ -99,6 +99,7 @@ struct ScheduleSettings: View {
                 model.config.schedules.append(schedule)
             }
             .buttonStyle(.borderless)
+            .tint(nil)
             .padding(Layout.bar)
         }
     }
@@ -139,20 +140,15 @@ struct ScheduleRow: View {
                     GridRow {
                         HStack(spacing: 6) {
                             ForEach(weekdays, id: \.self) { day in
-                                Toggle(isOn: Binding {
-                                    schedule.days.contains(day)
-                                } set: { isOn in
-                                    if isOn { schedule.days.insert(day) } else { schedule.days.remove(day) }
-                                }) {
-                                    Text(Calendar.current.veryShortWeekdaySymbols[day - 1]).frame(maxWidth: .infinity)
+                                DayButton(day: day, isOn: schedule.days.contains(day)) {
+                                    schedule.days.formSymmetricDifference([day])
                                 }
-                                .toggleStyle(.button)
-                                .accessibilityLabel(Calendar.current.weekdaySymbols[day - 1])
                             }
                         }
                         Button("Remove Schedule", systemImage: "trash", action: remove)
                             .labelStyle(.iconOnly)
                             .buttonStyle(.borderless)
+                            .tint(nil)
                     }
                 }
                 if let status {
@@ -166,5 +162,24 @@ struct ScheduleRow: View {
             .labelsHidden()
             .padding(8)
         }
+    }
+}
+
+struct DayButton: View {
+    let day: Int
+    let isOn: Bool
+    let toggle: () -> Void
+
+    var body: some View {
+        let label = Text(Calendar.current.veryShortWeekdaySymbols[day - 1]).frame(maxWidth: .infinity)
+        Group {
+            if isOn {
+                Button(action: toggle) { label }.buttonStyle(.borderedProminent)
+            } else {
+                Button(action: toggle) { label }.buttonStyle(.bordered).tint(nil)
+            }
+        }
+        .accessibilityLabel(Calendar.current.weekdaySymbols[day - 1])
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }

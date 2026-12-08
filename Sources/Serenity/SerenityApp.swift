@@ -146,5 +146,6 @@ struct CustomDurationView: View {
         }
         .padding(Layout.margin)
         .frame(width: 280)
+        .tint(.serenity)
     }
 }
