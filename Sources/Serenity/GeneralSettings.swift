@@ -54,9 +54,9 @@ struct GeneralSettings: View {
                         Button("Cancel", role: .cancel) {}
                     } message: {
                         let wait = model.config.exitWaitMinutes ?? 10
-                        Text((model.session.map { "It runs until \($0.end.timeText). You cannot end it or change settings before then." }
-                            ?? "Every focus session locks when it starts. You cannot end it or change settings until it is over.")
-                            + (model.guardStatus != nil ? " To leave early, you need your admin password and a wait of \(wait) minutes." : ""))
+                        Text((model.session.map { "You cannot end it or change settings until \($0.end.timeText)." }
+                            ?? "Once a focus session starts, you cannot end it or change settings.")
+                            + (model.guardStatus != nil ? "\n\nLeaving early takes your admin password and a \(wait) minute wait." : ""))
                     }
                     if model.guardStatus != nil {
                         LabeledContent("Exit wait") {
