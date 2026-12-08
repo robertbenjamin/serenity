@@ -96,6 +96,7 @@ struct ListSettings: View {
     @State private var selection: UUID?
     @State private var isImporting = false
     @State private var isConfirming = false
+    @State private var isRemoving = false
 
     private var selected: Binding<BlockList>? {
         $model.config.lists.first { $0.id == (selection ?? model.config.lists.first?.id) }
@@ -111,13 +112,19 @@ struct ListSettings: View {
             .safeAreaInset(edge: .bottom) {
                 HStack {
                     Button("Add List", systemImage: "plus") { selection = model.addList() }
-                    Button("Remove List", systemImage: "minus") {
-                        if let id = selected?.wrappedValue.id {
-                            selection = nil
-                            model.removeList(id)
+                    Button("Remove List", systemImage: "minus") { isRemoving = true }
+                        .disabled(model.config.lists.count < 2)
+                        .confirmationDialog("Remove “\(selected?.wrappedValue.name ?? "")”?", isPresented: $isRemoving) {
+                            Button("Remove", role: .destructive) {
+                                if let id = selected?.wrappedValue.id {
+                                    selection = nil
+                                    model.removeList(id)
+                                }
+                            }
+                            Button("Cancel", role: .cancel) {}
+                        } message: {
+                            Text("Its file moves to the Trash. Schedules that use it switch to another list.")
                         }
-                    }
-                    .disabled(model.config.lists.count < 2)
                     Spacer()
                 }
                 .labelStyle(.iconOnly)
