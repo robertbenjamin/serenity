@@ -43,7 +43,6 @@ final class AppModel {
     private(set) var deniedBrowsers: [String] = []
     private(set) var guardStatus: GuardStatus?
     private(set) var lock: GuardLock?
-    var customIsBreak = false
     private(set) var drafts: [UUID: Draft] = [:]
 
     private var breaks: [(start: Date, length: TimeInterval)] = []

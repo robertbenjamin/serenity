@@ -24,10 +24,6 @@ struct SerenityApp: App {
         Settings {
             SettingsView(model: model)
         }
-        Window("Custom Duration", id: "custom") {
-            CustomDurationView(model: model)
-        }
-        .windowResizability(.contentSize)
     }
 }
 
@@ -54,7 +50,6 @@ struct MenuLabel: View {
 struct MenuContent: View {
     let model: AppModel
     @Environment(\.openSettings) private var openSettings
-    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         if let session = model.session {
@@ -103,9 +98,27 @@ struct MenuContent: View {
     }
 
     private func openCustom(isBreak: Bool) {
-        model.customIsBreak = isBreak
-        openWindow(id: "custom")
-        bringToFront()
+        // The menu has to close before a modal alert can run.
+        DispatchQueue.main.async {
+            let alert = NSAlert()
+            alert.messageText = isBreak ? "Custom Break" : "Custom Focus"
+            alert.informativeText = isBreak ? "Break length in minutes" : "Focus length in minutes"
+            alert.addButton(withTitle: isBreak ? "Start Break" : "Start Focus")
+            alert.addButton(withTitle: "Cancel")
+            let field = NSTextField(string: String(isBreak ? model.config.breakMinutes : model.config.focusMinutes))
+            field.frame = NSRect(x: 0, y: 0, width: 228, height: 22)
+            field.setAccessibilityLabel("Minutes")
+            let digits = DigitsOnly()
+            field.delegate = digits
+            alert.accessoryView = field
+            alert.window.initialFirstResponder = field
+            NSApp.setActivationPolicy(.regular)
+            NSApp.activate(ignoringOtherApps: true)
+            let response = alert.runModal()
+            if !NSApp.windows.contains(where: { $0.canBecomeMain && $0.isVisible }) { NSApp.setActivationPolicy(.accessory) }
+            guard response == .alertFirstButtonReturn, let minutes = Int(field.stringValue), minutes > 0 else { return }
+            if isBreak { model.takeBreak(minutes: min(minutes, 720)) } else { model.focus(minutes: min(minutes, 720)) }
+        }
     }
 
     private func bringToFront() {
@@ -118,37 +131,9 @@ struct MenuContent: View {
     }
 }
 
-struct CustomDurationView: View {
-    let model: AppModel
-    @State private var minutes = 30
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        VStack(alignment: .trailing, spacing: 14) {
-            HStack(spacing: 6) {
-                Text(model.customIsBreak ? "Break for" : "Focus for")
-                NumberField(label: "Minutes", value: $minutes, range: 1...720)
-                Text("minutes")
-                Spacer()
-            }
-            HStack {
-                Button("Cancel", role: .cancel) { dismiss() }
-                    .keyboardShortcut(.cancelAction)
-                    .tint(nil)
-                Button(model.customIsBreak ? "Start Break" : "Start Focus") {
-                    if model.customIsBreak {
-                        model.takeBreak(minutes: minutes)
-                    } else {
-                        model.focus(minutes: minutes)
-                    }
-                    dismiss()
-                }
-                .keyboardShortcut(.defaultAction)
-            }
-        }
-        .navigationTitle(model.customIsBreak ? "Custom Break" : "Custom Focus")
-        .padding(Layout.margin)
-        .frame(width: 260)
-        .tint(.serenity)
+final class DigitsOnly: NSObject, NSTextFieldDelegate {
+    func controlTextDidChange(_ note: Notification) {
+        guard let field = note.object as? NSTextField else { return }
+        field.stringValue = String(field.stringValue.filter { $0.isASCII && $0.isNumber }.prefix(3))
     }
 }
