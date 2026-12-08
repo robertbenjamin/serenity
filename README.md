@@ -10,7 +10,7 @@ A small macOS menu bar app that blocks distracting websites while you focus.
 - **YouTube channels**: one line allows every video of a channel while the rest of YouTube stays blocked.
 - **Locked mode**: a session you cannot switch off on a whim.
 
-Works with Safari, Chrome, Edge, Brave, Vivaldi, Opera, Arc, Dia, Comet and Chromium on macOS 26 or later.
+Works with Safari, Chrome and most other [browsers](#browsers) on macOS 26 or later.
 
 ## Install
 
@@ -87,10 +87,23 @@ curl -fsSL https://raw.githubusercontent.com/robertbenjamin/serenity/main/Script
 
 Your lists stay in `~/Library/Application Support/Serenity`. A locked session must end first.
 
+## Browsers
+
+| Browser | Support |
+|---|---|
+| Safari, Chrome | Tested, in daily use |
+| Edge, Brave, Vivaldi, Opera, Comet, Chromium, Chrome Canary, Safari Technology Preview | Should work, not tested yet. They share the tab scripting of Chrome or Safari. |
+| Arc, Dia | Should work, not tested yet. They have their own tab scripting. |
+| Orion | Not yet |
+| Firefox, Zen, Tor Browser, DuckDuckGo, ChatGPT Atlas | No. They do not expose tab addresses. |
+
+"Should work" means the browser's own scripting dictionary has what Serenity needs, but nobody has run it there yet. If Serenity sees that it cannot read or move a browser in a locked session, the guard closes it. Browsers in the last two rows are closed in a locked session.
+
+Does one of them not work for you? Please [open an issue](https://github.com/robertbenjamin/serenity/issues).
+
 ## Limits
 
-- Firefox, Zen, Tor Browser, DuckDuckGo and ChatGPT Atlas are not supported: they do not expose tab addresses. Orion is not supported yet.
-- Only Safari and Chrome are in daily use here. The other browsers were checked against their own scripting dictionaries. If Serenity sees that it cannot read or move one in a locked session, the guard closes it.
+- In a browser that shows two pages side by side, only the page in front is read.
 - Videos embedded in other sites and web views inside other apps are not seen.
 - Anyone with your Mac password can remove the guard. The wait only applies to the official exit.
 - A browser the guard does not know by name, or another device, is not covered.
