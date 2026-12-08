@@ -100,7 +100,7 @@ struct ScheduleSettings: View {
                     VStack(spacing: Layout.margin) {
                         VStack(spacing: 6) {
                             Text("No Schedules").font(.title.weight(.semibold))
-                            Text("A schedule starts a focus session on its own, on the days and at the times you pick.")
+                            Text("Serenity starts a focus session for you\non the days and at the hours you pick.")
                                 .foregroundStyle(.secondary)
                                 .multilineTextAlignment(.center)
                         }
