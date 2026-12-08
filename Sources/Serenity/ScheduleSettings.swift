@@ -97,20 +97,39 @@ struct ScheduleSettings: View {
             .withoutInitialFocus()
             .overlay {
                 if model.config.schedules.isEmpty {
-                    ContentUnavailableView("No Schedules", systemImage: "calendar", description: Text("A schedule starts a focus session with the list you pick."))
+                    VStack(spacing: 10) {
+                        Image(systemName: "calendar")
+                            .font(.largeTitle)
+                            .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                        VStack(spacing: 2) {
+                            Text("No Schedules").font(.headline)
+                            Text("A schedule starts a focus session on its own, on the days and at the times you pick.")
+                                .hint()
+                                .multilineTextAlignment(.center)
+                        }
+                        Button("Add Schedule", action: add)
+                            .buttonStyle(.borderedProminent)
+                            .disabled(model.isLocked)
+                    }
+                    .frame(maxWidth: 280)
                 }
             }
-            Divider()
-            Button("Add Schedule", systemImage: "plus") {
-                var schedule = Schedule(listID: model.config.defaultListID)
-                schedule.isEnabled = false
-                model.config.schedules.append(schedule)
+            if !model.config.schedules.isEmpty {
+                Divider()
+                Button("Add Schedule", systemImage: "plus", action: add)
+                    .buttonStyle(.borderless)
+                    .tint(nil)
+                    .padding(Layout.bar)
+                    .disabled(model.isLocked)
             }
-            .buttonStyle(.borderless)
-            .tint(nil)
-            .padding(Layout.bar)
-            .disabled(model.isLocked)
         }
+    }
+
+    private func add() {
+        var schedule = Schedule(listID: model.config.defaultListID)
+        schedule.isEnabled = false
+        model.config.schedules.append(schedule)
     }
 }
 
