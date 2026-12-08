@@ -2,6 +2,11 @@ import Foundation
 import Observation
 import SerenityCore
 
+struct Draft {
+    var text: String
+    var mode: ListMode
+}
+
 struct Session {
     var list: BlockList
     var end: Date
@@ -37,6 +42,7 @@ final class AppModel {
     private(set) var guardStatus: GuardStatus?
     private(set) var lock: GuardLock?
     var customIsBreak = false
+    var drafts: [UUID: Draft] = [:]
 
     private var breaks: [(start: Date, length: TimeInterval)] = []
     private var skippedUntil: Date?
@@ -157,16 +163,16 @@ final class AppModel {
 
     private func enforce(_ active: RuleSet?) {
         for (browser, urls) in Browsers.tabs() {
+            var moves: [String: String] = [:]
             for url in Set(urls) {
                 if let original = Store.blockedURL(fromBlockPage: url) {
                     // Video tabs keep the block page and its Reopen link, so they do not all start playing at once.
-                    if active?.blocks(original) != true, Target(original)?.youtube?.video == nil {
-                        Browsers.redirect(url, in: browser, to: original)
-                    }
+                    if active?.blocks(original) != true, Target(original)?.youtube?.video == nil { moves[url] = original }
                 } else if let active, active.blocks(url), !isCheckingChannel(of: url, rules: active) {
-                    Browsers.redirect(url, in: browser, to: Store.blockPageURL(for: url))
+                    moves[url] = Store.blockPageURL(for: url)
                 }
             }
+            if !moves.isEmpty { Browsers.redirect(moves, in: browser) }
         }
     }
 
@@ -306,9 +312,25 @@ final class AppModel {
         }
     }
 
-    func append(_ lines: String, to id: UUID) {
-        let current = texts[id] ?? ""
-        setText(current + (current.isEmpty || current.hasSuffix("\n") ? "" : "\n") + lines, for: id)
+    func draft(_ id: UUID) -> Draft {
+        drafts[id] ?? Draft(text: texts[id] ?? "", mode: list(id)?.mode ?? .block)
+    }
+
+    func append(_ lines: String, toDraftOf id: UUID) {
+        var draft = draft(id)
+        draft.text += (draft.text.isEmpty || draft.text.hasSuffix("\n") ? "" : "\n") + lines
+        drafts[id] = draft
+    }
+
+    func isBlocking(with id: UUID) -> Bool {
+        lock == nil && breakEnd == nil && session?.list.id == id
+    }
+
+    func save(_ id: UUID) {
+        guard let draft = drafts.removeValue(forKey: id), let index = config.lists.firstIndex(where: { $0.id == id }) else { return }
+        if config.lists[index].mode != draft.mode { config.lists[index].mode = draft.mode }
+        setText(draft.text, for: id)
+        Task { await compileAll() }
     }
 
     func addList(named name: String = "New List", mode: ListMode = .block, text: String = "") -> UUID {
@@ -327,6 +349,7 @@ final class AppModel {
             config.schedules[index].listID = fallback.id
         }
         edits[id]?.cancel()
+        drafts[id] = nil
         texts[id] = nil
         rules[id] = nil
     }

@@ -2,6 +2,7 @@ import AppKit
 
 enum Browsers {
     static let names = ["com.apple.Safari": "Safari", "com.google.Chrome": "Chrome"]
+    private static let frontTab = ["com.apple.Safari": "current tab", "com.google.Chrome": "active tab"]
 
     private static var access: [String: Bool] = [:]
     private static var asking: Set<String> = []
@@ -37,7 +38,7 @@ enum Browsers {
                     tell application id "\(id)"
                         repeat with w in windows
                             try
-                                set found to found & (URL of tabs of w)
+                                set end of found to (URL of \(frontTab[id] ?? "active tab") of w)
                             end try
                         end repeat
                     end tell
@@ -57,24 +58,28 @@ enum Browsers {
         return result
     }
 
-    static func redirect(_ url: String, in id: String, to destination: String) {
+    // Only the tab in front of each window is read and moved: changing a tab's URL makes the browser come to the front.
+    static func redirect(_ moves: [String: String], in id: String) {
         func quoted(_ text: String) -> String {
             "\"" + text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
         }
+        let tab = "\(frontTab[id] ?? "active tab") of w"
+        let cases = moves.map { "if u is \(quoted($0.key)) then set URL of \(tab) to \(quoted($0.value))" }
+        let front = NSWorkspace.shared.frontmostApplication
         var error: NSDictionary?
         NSAppleScript(source: """
-        with timeout of 2 seconds
+        with timeout of 3 seconds
             tell application id "\(id)"
                 repeat with w in windows
                     try
-                        repeat with t in tabs of w
-                            if URL of t is \(quoted(url)) then set URL of t to \(quoted(destination))
-                        end repeat
+                        set u to URL of \(tab)
+                        \(cases.joined(separator: "\n                "))
                     end try
                 end repeat
             end tell
         end timeout
         """)?.executeAndReturnError(&error)
+        if let front, front.bundleIdentifier != id { front.activate() }
     }
 
     private static func requestAccess(to id: String) {

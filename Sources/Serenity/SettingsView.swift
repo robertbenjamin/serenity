@@ -95,6 +95,7 @@ struct ListSettings: View {
     @Bindable var model: AppModel
     @State private var selection: UUID?
     @State private var isImporting = false
+    @State private var isConfirming = false
 
     private var selected: Binding<BlockList>? {
         $model.config.lists.first { $0.id == (selection ?? model.config.lists.first?.id) }
@@ -103,7 +104,16 @@ struct ListSettings: View {
     var body: some View {
         HStack(spacing: 0) {
             List(model.config.lists, selection: Binding { selection ?? model.config.lists.first?.id } set: { selection = $0 }) { list in
-                Label(list.name, systemImage: list.mode == .block ? "nosign" : "checkmark.circle")
+                HStack {
+                    Label(list.name, systemImage: list.mode == .block ? "nosign" : "checkmark.circle")
+                    Spacer()
+                    if model.drafts[list.id] != nil {
+                        Circle()
+                            .frame(width: 6, height: 6)
+                            .foregroundStyle(.secondary)
+                            .accessibilityLabel("Edited")
+                    }
+                }
             }
             .listStyle(.sidebar)
             .safeAreaInset(edge: .bottom) {
@@ -132,30 +142,45 @@ struct ListSettings: View {
 
     private func editor(for list: Binding<BlockList>) -> some View {
         let id = list.wrappedValue.id
+        let draft = Binding { model.draft(id) } set: { model.drafts[id] = $0 }
+        let isEdited = model.drafts[id] != nil
         return VStack(alignment: .leading, spacing: 10) {
             TextField("List name", text: list.name)
                 .labelsHidden()
                 .textFieldStyle(.roundedBorder)
-            ModePicker(mode: list.mode)
-            .onChange(of: list.wrappedValue.mode) { Task { await model.compileAll() } }
+            ModePicker(mode: draft.mode)
 
-            RuleEditor(text: Binding { model.texts[id] ?? "" } set: { model.setText($0, for: id) })
+            RuleEditor(text: draft.text)
                 .id(id)
                 .clipShape(.rect(cornerRadius: 6))
                 .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(.separator) }
 
-            Text(list.wrappedValue.mode == .block
-                ? "One site per line. Start a line with + to allow something anyway, such as a YouTube channel."
-                : "One site or YouTube channel per line. Everything else is blocked.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            HStack {
-                Text(model.summary(of: id))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Button("Import…") { isImporting = true }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(draft.wrappedValue.mode == .block
+                    ? "One site per line. Start a line with + to allow something anyway, such as a YouTube channel."
+                    : "One site or YouTube channel per line. Everything else is blocked.")
+                Text(isEdited ? "Edited. Nothing changes until you save." : model.summary(of: id))
             }
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            HStack {
+                Button("Import…") { isImporting = true }
+                Spacer()
+                Button("Revert") { model.drafts[id] = nil }
+                    .disabled(!isEdited)
+                Button("Save") {
+                    if model.isBlocking(with: id) { isConfirming = true } else { model.save(id) }
+                }
+                .keyboardShortcut("s")
+                .buttonStyle(.borderedProminent)
+                .disabled(!isEdited)
+            }
+        }
+        .confirmationDialog("“\(list.wrappedValue.name)” is blocking right now", isPresented: $isConfirming) {
+            Button("Save and Apply Now") { model.save(id) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The new rules apply to your open tabs at once.")
         }
         .padding()
         .fileImporter(isPresented: $isImporting, allowedContentTypes: [.plainText], allowsMultipleSelection: true) { result in
@@ -163,7 +188,7 @@ struct ListSettings: View {
             for url in urls {
                 let scoped = url.startAccessingSecurityScopedResource()
                 defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                if let text = try? String(contentsOf: url, encoding: .utf8) { model.append(text, to: id) }
+                if let text = try? String(contentsOf: url, encoding: .utf8) { model.append(text, toDraftOf: id) }
             }
         }
     }
