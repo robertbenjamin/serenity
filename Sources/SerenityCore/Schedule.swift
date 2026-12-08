@@ -12,6 +12,17 @@ public struct Schedule: Codable, Identifiable, Sendable, Equatable {
         self.listID = listID
     }
 
+    /// A time field steps by one minute. This turns such a step into the next 5 minute mark and rounds typed times.
+    public static func snapped(from old: Int, to new: Int) -> Int {
+        guard new % 5 != 0 else { return new }
+        return switch new - old {
+        case 1, -1439: old / 5 * 5 + 5
+        case -1, 1439: (old + 4) / 5 * 5 - 5
+        case 59: old - 5
+        default: (new + 2) / 5 * 5
+        }
+    }
+
     public func end(containing date: Date, calendar: Calendar = .current) -> Date? {
         guard isEnabled else { return nil }
         let midnight = calendar.startOfDay(for: date)

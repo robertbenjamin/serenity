@@ -211,33 +211,61 @@ struct RuleEditor: NSViewRepresentable {
     }
 }
 
-struct TimePicker: View {
+struct TimeField: NSViewRepresentable {
     let label: String
     @Binding var minutes: Int
 
-    var body: some View {
-        Menu {
-            ForEach(0..<24, id: \.self) { hour in
-                Menu(time(hour * 60).formatted(.dateTime.hour())) {
-                    ForEach(Array(stride(from: 0, to: 60, by: 5)), id: \.self) { minute in
-                        Button(time(hour * 60 + minute).formatted(date: .omitted, time: .shortened)) {
-                            minutes = hour * 60 + minute
-                        }
-                    }
-                }
-            }
-        } label: {
-            Text(time(minutes).formatted(date: .omitted, time: .shortened))
-                .monospacedDigit()
-                .frame(width: 74, alignment: .leading)
-        }
-        .fixedSize()
-        .accessibilityLabel(label)
-        .accessibilityValue(time(minutes).formatted(date: .omitted, time: .shortened))
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeNSView(context: Context) -> NSDatePicker {
+        let picker = NSDatePicker()
+        picker.datePickerStyle = .textFieldAndStepper
+        picker.datePickerElements = .hourMinute
+        picker.delegate = context.coordinator
+        picker.target = context.coordinator
+        picker.action = #selector(Coordinator.changed(_:))
+        picker.setAccessibilityLabel(label)
+        return picker
     }
 
-    private func time(_ minutes: Int) -> Date {
-        Calendar.current.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: .now) ?? .now
+    func updateNSView(_ picker: NSDatePicker, context: Context) {
+        context.coordinator.parent = self
+        if Self.minutes(of: picker.dateValue) != minutes {
+            picker.dateValue = Calendar.current.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: .now) ?? .now
+        }
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSDatePicker, context: Context) -> CGSize? {
+        // The control's own fitting size clips the AM/PM text.
+        CGSize(width: nsView.fittingSize.width + 16, height: nsView.fittingSize.height)
+    }
+
+    static func minutes(of date: Date) -> Int {
+        let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+        return (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+    }
+
+    final class Coordinator: NSObject, NSDatePickerCellDelegate {
+        var parent: TimeField
+
+        init(_ parent: TimeField) {
+            self.parent = parent
+        }
+
+        @objc func changed(_ picker: NSDatePicker) {
+            parent.minutes = TimeField.minutes(of: picker.dateValue)
+        }
+
+        func datePickerCell(
+            _ cell: NSDatePickerCell,
+            validateProposedDateValue proposed: AutoreleasingUnsafeMutablePointer<NSDate>,
+            timeInterval: UnsafeMutablePointer<TimeInterval>?
+        ) {
+            let old = TimeField.minutes(of: cell.dateValue)
+            let new = TimeField.minutes(of: proposed.pointee as Date)
+            let target = Schedule.snapped(from: old, to: new)
+            proposed.pointee = (proposed.pointee as Date).addingTimeInterval(TimeInterval(target - new) * 60) as NSDate
+        }
     }
 }
 
@@ -277,9 +305,9 @@ struct ScheduleSettings: View {
                             .buttonStyle(.borderless)
                         }
                         HStack {
-                            TimePicker(label: "From", minutes: $schedule.start)
+                            TimeField(label: "From", minutes: $schedule.start)
                             Text("to")
-                            TimePicker(label: "To", minutes: $schedule.end)
+                            TimeField(label: "To", minutes: $schedule.end)
                             Spacer()
                             Picker("List", selection: $schedule.listID) {
                                 ForEach(model.config.lists) { Text($0.name).tag($0.id) }

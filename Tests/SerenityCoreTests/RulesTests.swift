@@ -115,3 +115,12 @@ import Testing
     #expect(try night.end(containing: date(7, 5), calendar: calendar) == date(7, 6))
     #expect(try night.end(containing: date(7, 23), calendar: calendar) == nil)
 }
+
+@Test func timesSnapToFiveMinutes() {
+    #expect(Schedule.snapped(from: 540, to: 541) == 545)
+    #expect(Schedule.snapped(from: 540, to: 539) == 535)
+    #expect(Schedule.snapped(from: 540, to: 599) == 535)
+    #expect(Schedule.snapped(from: 595, to: 596) == 600)
+    #expect(Schedule.snapped(from: 540, to: 557) == 555)
+    #expect(Schedule.snapped(from: 540, to: 600) == 600)
+}
