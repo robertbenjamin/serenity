@@ -37,7 +37,12 @@ struct ScheduleSettings: View {
     }
 
     private func status(_ schedule: Schedule) -> ScheduleRow.Status? {
-        guard let session = model.session, session.scheduleID == schedule.id else { return nil }
+        guard let session = model.session, let winner = session.scheduleID else { return nil }
+        guard winner == schedule.id else {
+            guard let own = schedule.end(containing: Date()),
+                  let top = model.config.schedules.first(where: { $0.id == winner }) else { return nil }
+            return .init(text: "\(name(top)) takes priority until \(min(own, session.end).timeText)", color: .secondary)
+        }
         let end = session.end
         if let breakEnd = model.breakEnd {
             return .init(text: "On a break until \(breakEnd.timeText)", color: .orange)

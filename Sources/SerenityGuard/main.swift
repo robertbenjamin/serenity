@@ -89,6 +89,7 @@ final class Guard {
         status.releasedFor = releasedFor
         status.breakRemaining = lock?.breakRemaining
         status.breakBudget = lock?.breakBudget ?? 0
+        status.nextBreak = lock?.nextBreak
         return status
     }
 

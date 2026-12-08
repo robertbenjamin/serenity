@@ -3,6 +3,7 @@ import SwiftUI
 struct GeneralSettings: View {
     @Bindable var model: AppModel
     @State private var isChoosingFolder = false
+    @State private var isUninstalling = false
 
     var body: some View {
         Form {
@@ -70,6 +71,16 @@ struct GeneralSettings: View {
                     }
                     .fileImporter(isPresented: $isChoosingFolder, allowedContentTypes: [.folder]) { result in
                         if let folder = try? result.get() { model.useFolder(folder) }
+                    }
+                    LabeledContent("Uninstall Serenity") {
+                        Button("Uninstall…") { isUninstalling = true }
+                            .tint(nil)
+                    }
+                    .confirmationDialog("Uninstall Serenity?", isPresented: $isUninstalling) {
+                        Button("Uninstall", role: .destructive) { model.uninstall() }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text("This removes the app and its guard, and asks for your Mac password. Your lists and settings stay.")
                     }
                 }
             }

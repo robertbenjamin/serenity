@@ -44,6 +44,11 @@ public struct GuardLock: Codable, Sendable {
         max(0, (breakAllowance ?? 0) - (breaks ?? []).reduce(0) { $0 + $1.length })
     }
 
+    /// Seconds until the oldest break leaves the period and its time returns to the budget.
+    public var nextBreak: Double? {
+        breaks?.first.map { (breakPeriod ?? 0) - $0.ago }
+    }
+
     public mutating func startBreak(seconds: Double) {
         guard breakRemaining == nil else { return }
         let length = min(seconds, breakBudget, remaining)
@@ -73,6 +78,7 @@ public struct GuardStatus: Codable, Sendable {
     public var releasedFor = 0.0
     public var breakRemaining: Double?
     public var breakBudget = 0.0
+    public var nextBreak: Double?
 
     public init(lockFile: String) {
         self.lockFile = lockFile

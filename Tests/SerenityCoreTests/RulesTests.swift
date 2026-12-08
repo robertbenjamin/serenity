@@ -151,6 +151,7 @@ import Testing
     lock.advance(by: 300)
     #expect(lock.breakRemaining == nil)
     #expect(lock.breakBudget == 100)
+    #expect(lock.nextBreak == 3100)
     lock.advance(by: 3200)
     #expect(lock.breakBudget == 300)
     lock.advance(by: 400)

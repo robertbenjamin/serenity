@@ -70,12 +70,16 @@ struct MenuContent: View {
             if let breakEnd = model.breakEnd {
                 Button("End Break (\(model.remaining(until: breakEnd)) left)") { model.endBreak() }
             } else if model.canTakeBreaks {
-                Button("Break for \(model.config.breakMinutes) Minutes") {
-                    model.takeBreak(minutes: model.config.breakMinutes)
+                let minutes = min(model.config.breakMinutes, Int(model.breakAllowance / 60))
+                if minutes > 0 {
+                    Button("Break for \(minutes) \(minutes == 1 ? "Minute" : "Minutes")") { model.takeBreak(minutes: minutes) }
+                } else {
+                    let next = model.nextBreak.flatMap { $0 < session.end ? $0 : nil }
+                    Button(next.map { "Next Break at \($0.timeText)" } ?? "No Breaks Left") {}
+                        .disabled(true)
                 }
-                .disabled(model.breakAllowance < 1)
                 Button("Custom Break…") { openCustom(isBreak: true) }
-                    .disabled(model.breakAllowance < 1)
+                    .disabled(minutes < 1)
             }
             Divider()
             Button("End Focus (\(model.remaining(until: session.end)) left)") { model.unfocus() }

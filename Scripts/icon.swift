@@ -27,30 +27,11 @@ func icon(pixels: Int) -> Data {
         ending: NSColor(srgbRed: 0.09, green: 0.52, blue: 0.36, alpha: 1)
     )!.draw(in: shape, angle: -90)
 
-    // An own leaf shape: Apple's terms do not allow SF Symbols in app icons.
-    let s = 235 * unit
-    let leaf = NSBezierPath()
-    leaf.move(to: NSPoint(x: -s, y: -s))
-    leaf.curve(to: NSPoint(x: s, y: s), controlPoint1: NSPoint(x: -1.25 * s, y: 0.45 * s), controlPoint2: NSPoint(x: -0.1 * s, y: 1.2 * s))
-    leaf.curve(to: NSPoint(x: -s, y: -s), controlPoint1: NSPoint(x: 1.2 * s, y: -0.1 * s), controlPoint2: NSPoint(x: 0.45 * s, y: -1.25 * s))
-    let rib = NSBezierPath()
-    rib.move(to: NSPoint(x: -1.3 * s, y: -1.3 * s))
-    rib.curve(to: NSPoint(x: 0.5 * s, y: 0.5 * s), controlPoint1: NSPoint(x: -0.7 * s, y: -0.8 * s), controlPoint2: NSPoint(x: -0.1 * s, y: -0.05 * s))
-    rib.lineWidth = 34 * unit
-    rib.lineCapStyle = .round
-    let center = AffineTransform(translationByX: plate.midX + 20 * unit, byY: plate.midY + 20 * unit)
-    leaf.transform(using: center)
-    rib.transform(using: center)
-    NSColor.white.setFill()
-    leaf.fill()
-    NSColor.white.setStroke()
-    rib.stroke()
-    NSGraphicsContext.saveGraphicsState()
-    leaf.addClip()
-    NSColor(srgbRed: 0.16, green: 0.6, blue: 0.42, alpha: 1).setStroke()
-    rib.lineWidth = 26 * unit
-    rib.stroke()
-    NSGraphicsContext.restoreGraphicsState()
+    let configuration = NSImage.SymbolConfiguration(pointSize: 440 * unit, weight: .medium)
+        .applying(.init(paletteColors: [.white]))
+    let leaf = NSImage(systemSymbolName: "leaf.fill", accessibilityDescription: nil)!.withSymbolConfiguration(configuration)!
+    let origin = NSPoint(x: plate.midX - leaf.size.width / 2, y: plate.midY - leaf.size.height / 2)
+    leaf.draw(at: origin, from: .zero, operation: .sourceOver, fraction: 1)
 
     NSGraphicsContext.restoreGraphicsState()
     return rep.representation(using: .png, properties: [:])!

@@ -78,6 +78,8 @@ In **Settings…**, **General**, choose a **Settings folder** such as one in iCl
 
 ## Uninstall
 
+In **Settings…**, **General**, click **Uninstall…**. Or in Terminal:
+
 ```sh
 curl -fsSL https://raw.githubusercontent.com/robertbenjamin/serenity/main/Scripts/uninstall.sh | sudo sh
 ```

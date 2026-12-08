@@ -16,6 +16,13 @@ struct ListSettings: View {
         $model.config.lists.first { $0.id == (selection ?? model.config.lists.first?.id) }
     }
 
+    private var removalMessage: String {
+        guard let list = selected?.wrappedValue, let next = model.config.lists.first(where: { $0.id != list.id }) else { return "" }
+        let isUsed = model.config.defaultListID == list.id || model.config.schedules.contains { $0.listID == list.id }
+        let effect = next.mode == .block ? ", a block list, so they will be less strict" : ", an allow list, so they will be much stricter"
+        return "Schedules and quick focus that use it switch to “\(next.name)”\(isUsed && next.mode != list.mode ? effect : "")."
+    }
+
     var body: some View {
         HStack(spacing: 0) {
             List(model.config.lists, selection: Binding { selection ?? model.config.lists.first?.id } set: { selection = $0 }) { list in
@@ -37,8 +44,7 @@ struct ListSettings: View {
                             }
                             Button("Cancel", role: .cancel) {}
                         } message: {
-                            let next = model.config.lists.first { $0.id != selected?.wrappedValue.id }?.name ?? ""
-                            Text("Its file moves to the Trash. Schedules and quick focus that use it switch to “\(next)”.")
+                            Text(removalMessage)
                         }
                     Spacer()
                 }

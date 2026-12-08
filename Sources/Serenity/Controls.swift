@@ -27,33 +27,6 @@ extension NSColor {
     }
 }
 
-extension NSImage {
-    /// The leaf of the app icon, in the accent green. Scripts/icon.swift draws the same shape.
-    static let serenityLeaf = NSImage(size: NSSize(width: 15, height: 15), flipped: false) { rect in
-        let s = rect.width / 3
-        let leaf = NSBezierPath()
-        leaf.move(to: NSPoint(x: -s, y: -s))
-        leaf.curve(to: NSPoint(x: s, y: s), controlPoint1: NSPoint(x: -1.25 * s, y: 0.45 * s), controlPoint2: NSPoint(x: -0.1 * s, y: 1.2 * s))
-        leaf.curve(to: NSPoint(x: -s, y: -s), controlPoint1: NSPoint(x: 1.2 * s, y: -0.1 * s), controlPoint2: NSPoint(x: 0.45 * s, y: -1.25 * s))
-        let rib = NSBezierPath()
-        rib.move(to: NSPoint(x: -1.3 * s, y: -1.3 * s))
-        rib.curve(to: NSPoint(x: 0.5 * s, y: 0.5 * s), controlPoint1: NSPoint(x: -0.7 * s, y: -0.8 * s), controlPoint2: NSPoint(x: -0.1 * s, y: -0.05 * s))
-        rib.lineCapStyle = .round
-        let center = AffineTransform(translationByX: rect.midX + 0.15 * s, byY: rect.midY + 0.15 * s)
-        leaf.transform(using: center)
-        rib.transform(using: center)
-        NSColor.serenity.set()
-        leaf.fill()
-        rib.lineWidth = 0.2 * s
-        rib.stroke()
-        leaf.addClip()
-        NSGraphicsContext.current?.compositingOperation = .destinationOut
-        rib.lineWidth = 0.16 * s
-        rib.stroke()
-        return true
-    }
-}
-
 extension Color {
     static let serenity = Color(nsColor: .serenity)
 }
@@ -108,9 +81,12 @@ struct WindowTitle: NSViewRepresentable {
         private func addLogo() {
             guard let bar = window?.standardWindowButton(.closeButton)?.superview,
                   let label = Self.label(titled: title, in: bar), let parent = label.superview,
-                  !parent.subviews.contains(where: { $0.identifier == Self.logoID }) else { return }
-            let logo = NSImageView(image: .serenityLeaf)
+                  !parent.subviews.contains(where: { $0.identifier == Self.logoID }),
+                  let leaf = NSImage(systemSymbolName: "leaf.fill", accessibilityDescription: nil) else { return }
+            let logo = NSImageView(image: leaf)
             logo.identifier = Self.logoID
+            logo.symbolConfiguration = .init(pointSize: 12, weight: .semibold)
+            logo.contentTintColor = .serenity
             logo.translatesAutoresizingMaskIntoConstraints = false
             parent.addSubview(logo)
             NSLayoutConstraint.activate([

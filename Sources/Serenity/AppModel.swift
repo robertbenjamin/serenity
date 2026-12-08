@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Observation
 import SerenityCore
 
@@ -85,15 +85,19 @@ final class AppModel {
 
     var session: Session? {
         if let lock {
-            return Session(list: BlockList(id: lock.id, name: lock.name, mode: lock.mode), end: lockEnd)
+            let list = BlockList(id: lock.id, name: lock.name, mode: lock.mode)
+            return Session(list: list, end: lockEnd, scheduleID: focusEnd == nil ? activeSchedule?.schedule.id : nil)
         }
         if let end = focusEnd, end > now, let list = list(config.defaultListID) {
             return Session(list: list, end: end)
         }
         if let skippedUntil, skippedUntil > now { return nil }
-        guard let (schedule, end) = config.schedules.lazy.filter({ self.list($0.listID) != nil }).active(at: now),
-              let list = list(schedule.listID) else { return nil }
+        guard let (schedule, end) = activeSchedule, let list = list(schedule.listID) else { return nil }
         return Session(list: list, end: end, scheduleID: schedule.id)
+    }
+
+    private var activeSchedule: (schedule: Schedule, end: Date)? {
+        config.schedules.lazy.filter { self.list($0.listID) != nil }.active(at: now)
     }
 
     var isLocked: Bool { lock != nil || config.lockedMode && session != nil }
@@ -105,6 +109,27 @@ final class AppModel {
         let periodStart = now.addingTimeInterval(-TimeInterval(config.breakPeriodHours) * 3600)
         let used = breaks.filter { $0.start > periodStart }.reduce(0) { $0 + $1.length }
         return max(0, TimeInterval(config.breakAllowanceMinutes) * 60 - used)
+    }
+
+    /// When the oldest break leaves the period and its time returns to the budget.
+    var nextBreak: Date? {
+        if lock != nil { return guardStatus?.nextBreak.map { now.addingTimeInterval($0) } }
+        let period = TimeInterval(config.breakPeriodHours) * 3600
+        return breaks.first { $0.start.addingTimeInterval(period) > now }?.start.addingTimeInterval(period)
+    }
+
+    func uninstall() {
+        guard !isLocked, let script = Bundle.main.path(forResource: "uninstall", ofType: "sh") else { return }
+        let process = Process()
+        process.executableURL = URL(filePath: "/usr/bin/osascript")
+        process.arguments = ["-e", """
+        do shell script "/bin/sh " & quoted form of "\(script)" \
+        with prompt "Serenity wants to uninstall itself and its guard." with administrator privileges
+        """]
+        process.terminationHandler = { process in
+            if process.terminationStatus == 0 { DispatchQueue.main.async { NSApp.terminate(nil) } }
+        }
+        report { try process.run() }
     }
 
     func remaining(until date: Date) -> String {
