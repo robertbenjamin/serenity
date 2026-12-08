@@ -1,5 +1,7 @@
 # Serenity
 
+![The Schedule tab of Serenity on a green hillside wallpaper](Assets/header.png)
+
 A small macOS menu bar app that blocks distracting websites while you focus.
 
 - **Focus sessions** with a countdown in the menu bar, and breaks on a budget.
