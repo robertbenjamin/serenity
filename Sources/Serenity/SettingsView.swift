@@ -11,7 +11,7 @@ struct SettingsView: View {
             Tab("Lists", systemImage: "list.bullet") { ListSettings(model: model) }
             Tab("Schedule", systemImage: "calendar") { ScheduleSettings(model: model) }
         }
-        .frame(width: 520, height: 640)
+        .frame(width: 520, height: 460)
         .disabled(model.isLocked)
     }
 }
