@@ -371,7 +371,8 @@ struct ScheduleSettings: View {
                                         Picker("List", selection: $schedule.listID) {
                                             ForEach(model.config.lists) { Text($0.name).tag($0.id) }
                                         }
-                                        .fixedSize()
+                                        .buttonSizing(.flexible)
+                                        .frame(width: 170)
                                         Spacer(minLength: 0)
                                         TimeField(label: "From", minutes: $schedule.start)
                                         Text("to")
