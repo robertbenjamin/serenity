@@ -116,6 +116,8 @@ struct ListSettings: View {
     @State private var isImporting = false
     @State private var isConfirming = false
     @State private var isRemoving = false
+    @AppStorage("listSidebarWidth") private var sidebarWidth = 176.0
+    @State private var dragStart: Double?
 
     private var selected: Binding<BlockList>? {
         $model.config.lists.first { $0.id == (selection ?? model.config.lists.first?.id) }
@@ -151,8 +153,19 @@ struct ListSettings: View {
                 .buttonStyle(.borderless)
                 .padding(10)
             }
-            .frame(width: 176)
+            .frame(width: min(max(sidebarWidth, 140), 200))
             Divider()
+                .overlay {
+                    Color.clear
+                        .frame(width: 9)
+                        .contentShape(.rect)
+                        .pointerStyle(.columnResize)
+                        .gesture(DragGesture(coordinateSpace: .global).onChanged { drag in
+                            let start = dragStart ?? sidebarWidth
+                            dragStart = start
+                            sidebarWidth = min(max(start + drag.translation.width, 140), 200)
+                        }.onEnded { _ in dragStart = nil })
+                }
             if let selected {
                 editor(for: selected)
             }
@@ -235,6 +248,10 @@ struct ModePicker: NSViewRepresentable {
     func updateNSView(_ control: NSSegmentedControl, context: Context) {
         context.coordinator.parent = self
         control.selectedSegment = mode == .block ? 0 : 1
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSSegmentedControl, context: Context) -> CGSize? {
+        CGSize(width: proposal.width ?? nsView.fittingSize.width, height: nsView.fittingSize.height)
     }
 
     final class Coordinator: NSObject {
