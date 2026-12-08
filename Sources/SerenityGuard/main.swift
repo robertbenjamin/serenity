@@ -34,8 +34,7 @@ final class Guard {
     private var releasedFor = 0.0
     private let clock = ContinuousClock()
     private lazy var lastTick = clock.now
-    private lazy var lastReport = clock.now
-    private var unreadable: [String: ContinuousClock.Instant] = [:]
+    private lazy var watch = BrowserWatch(at: clock.now)
     private lazy var lastSave = clock.now
     private lazy var lastRevive = clock.now
 
@@ -46,8 +45,7 @@ final class Guard {
     }
 
     func report(unreadable names: [String], request: GuardLock?) -> GuardStatus {
-        lastReport = clock.now
-        unreadable = Dictionary(uniqueKeysWithValues: Set(names).map { ($0, unreadable[$0] ?? clock.now) })
+        watch.report(unreadable: names, at: clock.now)
         if lock == nil, releasedFor <= 0, var request, request.remaining > 0 {
             request.remaining = min(request.remaining, 24 * 3600)
             request.exitWait = max(request.exitWait, 60)
@@ -71,7 +69,7 @@ final class Guard {
 
     func endBreak() -> GuardStatus {
         lock?.endBreak()
-        lastReport = clock.now
+        watch.restart(at: clock.now)
         save()
         return status
     }
@@ -130,8 +128,8 @@ final class Guard {
 
     private func enforce() {
         let now = clock.now
-        let doomed = Browser.toClose(silence: now - lastReport, unreadable: unreadable.mapValues { now - $0 })
-        if now - lastReport > Browser.patience { revive() }
+        let doomed = watch.toClose(at: now)
+        if watch.isSilent(at: now) { revive() }
         var pids = [pid_t](repeating: 0, count: Int(proc_listallpids(nil, 0)) + 64)
         let count = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.size))
         var buffer = [CChar](repeating: 0, count: 4096)

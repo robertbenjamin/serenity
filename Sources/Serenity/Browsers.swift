@@ -5,34 +5,34 @@ private extension Browser {
     var frontTab: String { scripting == .safari ? "current tab" : "active tab" }
 }
 
+/// Reads and moves the tabs of the running browsers. A browser is known here by its bundle identifier.
+/// Only `unreadable` gives process names, for the guard, and only `denied` gives names to show.
 enum Browsers {
     private static let known = Dictionary(uniqueKeysWithValues: Browser.supported.map { ($0.process, $0) })
+    private static var running: [String: Browser] = [:]
     private static var access: [String: Bool] = [:]
     private static var asking: Set<String> = []
     private static var readers: [String: NSAppleScript] = [:]
+    private static var stuck = StuckBrowsers()
 
-    /// The running browsers by bundle identifier. They are found by process name, as the guard finds them,
-    /// so a variant with its own identifier (a beta, Opera GX) is read too and not only left open.
-    private static var running: [String: Browser] {
-        var result: [String: Browser] = [:]
+    /// Looks up the running browsers, once per tick. They are found by process name, as the guard finds them,
+    /// so a variant with its own bundle identifier and the same process name is read too and not only left open.
+    static func refresh() {
+        running = [:]
         for app in NSWorkspace.shared.runningApplications {
-            guard let id = app.bundleIdentifier, let process = app.executableURL?.lastPathComponent else { continue }
-            result[id] = known[process]
+            guard let id = app.bundleIdentifier, let process = app.executableURL?.lastPathComponent,
+                  let browser = known[process] else { continue }
+            running[id] = browser
         }
-        return result
     }
 
     static var denied: [String] {
         running.filter { access[$0.key] == false }.map(\.value.name).sorted()
     }
 
-    /// Process names of the running browsers whose tabs cannot be read right now.
+    /// Process names of the running browsers whose tabs cannot be read or moved right now.
     static var unreadable: Set<String> {
-        Set(running.filter { access[$0.key] != true }.map(\.value.process))
-    }
-
-    static func process(of id: String) -> String? {
-        running[id]?.process
+        Set(running.filter { access[$0.key] != true || stuck.ids.contains($0.key) }.map(\.value.process))
     }
 
     static func prepare() {
@@ -78,7 +78,8 @@ enum Browsers {
         func quoted(_ text: String) -> String {
             "\"" + text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
         }
-        let tab = "\(running[id]?.frontTab ?? "active tab") of w"
+        guard let browser = running[id] else { return }
+        let tab = "\(browser.frontTab) of w"
         let cases = moves.map { "if u is \(quoted($0.key)) then set URL of \(tab) to \(quoted($0.value))" }
         let front = NSWorkspace.shared.frontmostApplication
         var error: NSDictionary?
@@ -95,6 +96,11 @@ enum Browsers {
         end timeout
         """)?.executeAndReturnError(&error)
         if let front, front.bundleIdentifier != id { front.activate() }
+    }
+
+    /// - Parameter blocked: the addresses that were sent to the block page on this tick, by browser.
+    static func sent(_ blocked: [String: Set<String>]) {
+        stuck.update(sent: blocked)
     }
 
     private static func requestAccess(to id: String) {

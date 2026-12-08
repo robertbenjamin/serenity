@@ -85,6 +85,44 @@ public struct GuardStatus: Codable, Sendable {
     }
 }
 
+/// Decides which browsers the guard closes during a locked session.
+public struct BrowserWatch: Sendable {
+    /// Process names of browsers that Serenity cannot read. They stay closed during a locked session.
+    public static let unsupported: Set = ["firefox", "zen", "Tor Browser", "Orion", "DuckDuckGo", "ChatGPT Atlas"]
+
+    /// How long the guard waits before it closes browsers. The blocker restarts within seconds,
+    /// and a busy browser or a permission question that waits for an answer is a short failure.
+    public static let patience = Duration.seconds(20)
+
+    private var lastReport: ContinuousClock.Instant
+    private var unreadable: [String: ContinuousClock.Instant] = [:]
+
+    public init(at now: ContinuousClock.Instant) {
+        lastReport = now
+    }
+
+    /// The blocker reported. A process counts as unreadable from the first report in a row that names it.
+    public mutating func report(unreadable names: [String], at now: ContinuousClock.Instant) {
+        lastReport = now
+        unreadable = Dictionary(uniqueKeysWithValues: Set(names).map { ($0, unreadable[$0] ?? now) })
+    }
+
+    public mutating func restart(at now: ContinuousClock.Instant) {
+        lastReport = now
+    }
+
+    /// The blocker has not reported for too long: it was quit or it hangs.
+    public func isSilent(at now: ContinuousClock.Instant) -> Bool {
+        now - lastReport > Self.patience
+    }
+
+    public func toClose(at now: ContinuousClock.Instant) -> Set<String> {
+        var doomed = Self.unsupported
+        if isSilent(at: now) { doomed.formUnion(Browser.supported.map(\.process)) }
+        return doomed.union(unreadable.filter { now - $0.value > Self.patience }.keys)
+    }
+}
+
 @objc public protocol GuardXPC {
     /// - Parameter unreadable: process names of running browsers whose tabs the blocker cannot read or move right now.
     func report(unreadable: [String], lock: Data?, reply: @escaping @Sendable (Data) -> Void)

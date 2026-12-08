@@ -165,10 +165,36 @@ import Testing
 @Test func guardClosesBrowsersTheBlockerCannotRead() {
     let processes = Browser.supported.map(\.process)
     #expect(Set(processes).count == processes.count)
-    #expect(Browser.unsupported.isDisjoint(with: processes))
+    let unsupported = BrowserWatch.unsupported
+    #expect(unsupported.isDisjoint(with: processes))
 
-    #expect(Browser.toClose(silence: .seconds(1), unreadable: [:]) == Browser.unsupported)
-    #expect(Browser.toClose(silence: .seconds(1), unreadable: ["Arc": .seconds(5)]) == Browser.unsupported)
-    #expect(Browser.toClose(silence: .seconds(1), unreadable: ["Arc": .seconds(21)]) == Browser.unsupported.union(["Arc"]))
-    #expect(Browser.toClose(silence: .seconds(21), unreadable: [:]) == Browser.unsupported.union(processes))
+    let start = ContinuousClock.now
+    var watch = BrowserWatch(at: start)
+    #expect(watch.toClose(at: start + .seconds(1)) == unsupported)
+
+    watch.report(unreadable: ["Arc"], at: start)
+    watch.report(unreadable: ["Arc"], at: start + .seconds(20))
+    #expect(watch.toClose(at: start + .seconds(20)) == unsupported)
+    watch.report(unreadable: ["Arc"], at: start + .seconds(21))
+    #expect(watch.toClose(at: start + .seconds(21)) == unsupported.union(["Arc"]))
+
+    watch.report(unreadable: [], at: start + .seconds(22))
+    watch.report(unreadable: ["Arc"], at: start + .seconds(23))
+    #expect(watch.toClose(at: start + .seconds(40)) == unsupported)
+
+    #expect(!watch.isSilent(at: start + .seconds(43)))
+    #expect(watch.isSilent(at: start + .seconds(44)))
+    #expect(watch.toClose(at: start + .seconds(44)) == unsupported.union(processes))
+}
+
+@Test func browserThatKeepsABlockedPageInFrontIsStuck() {
+    var stuck = StuckBrowsers()
+    stuck.update(sent: ["chrome": ["https://a.example/"]])
+    #expect(stuck.ids.isEmpty)
+    stuck.update(sent: ["chrome": ["https://a.example/"], "arc": ["https://b.example/"]])
+    #expect(stuck.ids == ["chrome"])
+    stuck.update(sent: ["chrome": ["https://c.example/"], "arc": ["https://b.example/"]])
+    #expect(stuck.ids == ["arc"])
+    stuck.update(sent: [:])
+    #expect(stuck.ids.isEmpty)
 }

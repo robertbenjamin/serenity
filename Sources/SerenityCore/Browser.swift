@@ -36,21 +36,19 @@ public struct Browser: Sendable {
         Browser(name: "Arc", process: "Arc"),
         Browser(name: "Dia", process: "Dia"),
     ]
+}
 
-    /// Process names of browsers that Serenity cannot read. They stay closed for a whole locked session.
-    public static let unsupported: Set = ["firefox", "zen", "Tor Browser", "Orion", "DuckDuckGo", "ChatGPT Atlas"]
+/// Notices a browser that does not move its blocked pages:
+/// a page that was sent to the block page is in front again one tick later.
+public struct StuckBrowsers: Sendable {
+    private var sent: [String: Set<String>] = [:]
+    public private(set) var ids: Set<String> = []
 
-    /// How long the guard waits before it closes browsers. The blocker restarts within seconds,
-    /// and a busy browser or a permission question that waits for an answer is a short failure.
-    public static let patience = Duration.seconds(20)
+    public init() {}
 
-    /// The processes the guard closes during a locked session.
-    /// - Parameters:
-    ///   - silence: the time since the blocker last reported.
-    ///   - unreadable: for how long the blocker has reported each of these processes as unreadable.
-    public static func toClose(silence: Duration, unreadable: [String: Duration]) -> Set<String> {
-        var doomed = unsupported
-        if silence > patience { doomed.formUnion(supported.map(\.process)) }
-        return doomed.union(unreadable.filter { $0.value > patience }.keys)
+    /// - Parameter sent: the addresses that were sent to the block page on this tick, by browser.
+    public mutating func update(sent now: [String: Set<String>]) {
+        ids = Set(now.filter { !$0.value.isDisjoint(with: sent[$0.key] ?? []) }.keys)
+        sent = now
     }
 }

@@ -61,9 +61,9 @@ A list in **Allow Only These Sites** mode blocks everything that is not on it.
 With **Lock focus sessions** on, a running session cannot be ended or edited. Breaks still work, within the budget you set before the session started. A small root service, the guard, enforces it:
 
 - The session and its break budget are stored where only root can change them.
-- If Serenity is quit, the guard closes all browsers until it is back.
+- If Serenity is quit and stays away for 20 seconds, the guard closes all browsers and starts it again.
 - A browser that Serenity cannot read or move for 20 seconds is closed, for example when its permission is missing.
-- Browsers without tab access (Firefox, Orion, DuckDuckGo and others) stay closed for the whole session.
+- Browsers without tab access (Firefox, Orion, DuckDuckGo and others) stay closed, except during a break.
 - Changing the clock does not end a session. A session lasts at most 24 hours.
 
 To leave early, choose **Unlock with Password** in the menu, enter your Mac password and wait (10 minutes by default). The terminal works too:
@@ -90,7 +90,7 @@ Your lists stay in `~/Library/Application Support/Serenity`. A locked session mu
 ## Limits
 
 - Firefox, Zen, Tor Browser, DuckDuckGo and ChatGPT Atlas are not supported: they do not expose tab addresses. Orion is not supported yet.
-- Only Safari and Chrome are in daily use here. The other browsers were checked against their own scripting dictionaries. If one misbehaves in a locked session, the guard closes it.
+- Only Safari and Chrome are in daily use here. The other browsers were checked against their own scripting dictionaries. If Serenity sees that it cannot read or move one in a locked session, the guard closes it.
 - Videos embedded in other sites and web views inside other apps are not seen.
 - Anyone with your Mac password can remove the guard. The wait only applies to the official exit.
 - A browser the guard does not know by name, or another device, is not covered.

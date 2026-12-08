@@ -48,8 +48,6 @@ final class AppModel {
     private var breaks: [(start: Date, length: TimeInterval)] = []
     private var skippedUntil: Date?
     private var wasBlocking = false
-    private var moved: [String: Set<String>] = [:]
-    private var stuck: Set<String> = []
     private var pendingVideos: Set<String> = []
     private var checkedVideos: Set<String> = []
     private var failedChannels: [String: Date] = [:]
@@ -187,6 +185,7 @@ final class AppModel {
         if let end = focusEnd, end <= now { focusEnd = nil }
         if let end = breakEnd, end <= now { breakEnd = nil }
         let active = breakEnd != nil ? nil : lock != nil ? lockRules : session.flatMap { rules[$0.list.id] }
+        Browsers.refresh()
         if active != nil || wasBlocking {
             enforce(active)
         } else {
@@ -212,9 +211,7 @@ final class AppModel {
             }
             if !moves.isEmpty { Browsers.redirect(moves, in: browser) }
         }
-        // A blocked page that is still in front one tick after it was sent away did not move: the guard closes that browser.
-        stuck = Set(blocked.filter { !$0.value.isDisjoint(with: moved[$0.key] ?? []) }.keys)
-        moved = blocked
+        Browsers.sent(blocked)
     }
 
     // MARK: Guard
@@ -234,8 +231,7 @@ final class AppModel {
                 breakPeriod: TimeInterval(config.breakPeriodHours) * 3600
             )
         }
-        let unreadable = Browsers.unreadable.union(stuck.compactMap(Browsers.process))
-        guardClient.report(unreadable: Array(unreadable), lock: request) { [weak self] in self?.apply($0) }
+        guardClient.report(unreadable: Array(Browsers.unreadable), lock: request) { [weak self] in self?.apply($0) }
     }
 
     private func apply(_ status: GuardStatus?) {
