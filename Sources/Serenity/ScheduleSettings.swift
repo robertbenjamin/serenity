@@ -80,6 +80,8 @@ struct ScheduleSettings: View {
                         }
                     }
                 }
+                // Without schedules the scroll view would shrink to its padding and squeeze the "No Schedules" overlay.
+                .frame(maxWidth: .infinity)
                 .padding(Layout.margin)
                 .disabled(model.isLocked)
             }
