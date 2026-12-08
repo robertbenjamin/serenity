@@ -381,6 +381,15 @@ struct ScheduleSettings: View {
         model.config.lists.first { $0.id == schedule.listID }?.name ?? "This schedule"
     }
 
+    private func status(_ schedule: Schedule) -> ScheduleRow.Status? {
+        guard let end = schedule.end(containing: model.now), let session = model.session,
+              session.end == end, session.list.id == schedule.listID else { return nil }
+        if let breakEnd = model.breakEnd {
+            return .init(text: "On a break until \(breakEnd.formatted(date: .omitted, time: .shortened))", color: .orange)
+        }
+        return .init(text: "Active until \(end.formatted(date: .omitted, time: .shortened))", color: .green)
+    }
+
     private var pendingTitle: String {
         guard let pending else { return "" }
         guard let new = pending.new, new.end(containing: Date()) != nil else { return "“\(name(pending.old))” stops blocking right now" }
@@ -401,7 +410,7 @@ struct ScheduleSettings: View {
             ScrollView {
                 VStack(spacing: 10) {
                     ForEach(model.config.schedules) { saved in
-                        ScheduleRow(schedule: Binding { saved } set: { propose($0, for: saved) }, lists: model.config.lists) {
+                        ScheduleRow(schedule: Binding { saved } set: { propose($0, for: saved) }, lists: model.config.lists, status: status(saved)) {
                             propose(nil, for: saved)
                         }
                     }
@@ -440,12 +449,19 @@ struct ScheduleSettings: View {
 struct ScheduleRow: View {
     @Binding var schedule: Schedule
     var lists: [BlockList]
+    var status: Status?
     var remove: () -> Void
+
+    struct Status {
+        var text: String
+        var color: Color
+    }
 
     private let weekdays = [2, 3, 4, 5, 6, 7, 1]
 
     var body: some View {
         GroupBox {
+            VStack(alignment: .leading, spacing: 10) {
             Grid(horizontalSpacing: 12, verticalSpacing: 10) {
                 GridRow {
                     HStack {
@@ -481,6 +497,14 @@ struct ScheduleRow: View {
                     .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)
                 }
+            }
+            if let status {
+                HStack(spacing: 6) {
+                    Circle().fill(status.color).frame(width: 7, height: 7)
+                    Text(status.text).font(.callout).foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .combine)
+            }
             }
             .labelsHidden()
             .padding(8)
