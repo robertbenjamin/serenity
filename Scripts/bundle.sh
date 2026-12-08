@@ -11,7 +11,7 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$(swift build -c release --show-bin-path)/Serenity" "$app/Contents/MacOS/"
 cp Scripts/Info.plist "$app/Contents/"
-cp Assets/AppIcon.icns "$app/Contents/Resources/"
+cp Assets/AppIcon.icns Assets/Assets.car "$app/Contents/Resources/"
 
 release=https://github.com/yt-dlp/yt-dlp/releases/latest/download
 zip=build/yt-dlp_macos.zip
