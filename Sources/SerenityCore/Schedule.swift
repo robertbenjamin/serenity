@@ -40,3 +40,13 @@ public struct Schedule: Codable, Identifiable, Sendable, Equatable {
         return nil
     }
 }
+
+extension Sequence<Schedule> {
+    /// Schedules may overlap. The first one in the list wins.
+    public func active(at date: Date, calendar: Calendar = .current) -> (schedule: Schedule, end: Date)? {
+        for schedule in self {
+            if let end = schedule.end(containing: date, calendar: calendar) { return (schedule, end) }
+        }
+        return nil
+    }
+}

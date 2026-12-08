@@ -11,6 +11,7 @@ struct Draft: Equatable {
 struct Session {
     var list: BlockList
     var end: Date
+    var scheduleID: UUID?
 }
 
 @Observable
@@ -90,12 +91,9 @@ final class AppModel {
             return Session(list: list, end: end)
         }
         if let skippedUntil, skippedUntil > now { return nil }
-        for schedule in config.schedules {
-            if let end = schedule.end(containing: now), let list = list(schedule.listID) {
-                return Session(list: list, end: end)
-            }
-        }
-        return nil
+        guard let (schedule, end) = config.schedules.lazy.filter({ self.list($0.listID) != nil }).active(at: now),
+              let list = list(schedule.listID) else { return nil }
+        return Session(list: list, end: end, scheduleID: schedule.id)
     }
 
     var isLocked: Bool { lock != nil || config.lockedMode && session != nil }

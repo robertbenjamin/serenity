@@ -12,16 +12,24 @@ struct ScheduleSettings: View {
     }
 
     private func propose(_ new: Schedule?, for old: Schedule) {
-        if (old.end(containing: Date()) != nil) == (new?.end(containing: Date()) != nil) {
-            apply(Change(old: old, new: new))
+        let change = Change(old: old, new: new)
+        let winner = model.config.schedules.active(at: Date())?.schedule
+        if applied(change).active(at: Date())?.schedule.id == winner?.id {
+            model.config.schedules = applied(change)
         } else {
-            pending = Change(old: old, new: new)
+            pending = change
         }
     }
 
-    private func apply(_ change: Change) {
-        guard let index = model.config.schedules.firstIndex(where: { $0.id == change.old.id }) else { return }
-        if let new = change.new { model.config.schedules[index] = new } else { model.config.schedules.remove(at: index) }
+    private func applied(_ change: Change) -> [Schedule] {
+        var schedules = model.config.schedules
+        guard let index = schedules.firstIndex(where: { $0.id == change.old.id }) else { return schedules }
+        if let new = change.new { schedules[index] = new } else { schedules.remove(at: index) }
+        return schedules
+    }
+
+    private var pendingWinner: (schedule: Schedule, end: Date)? {
+        pending.flatMap { applied($0).active(at: Date()) }
     }
 
     private func name(_ schedule: Schedule) -> String {
@@ -29,8 +37,8 @@ struct ScheduleSettings: View {
     }
 
     private func status(_ schedule: Schedule) -> ScheduleRow.Status? {
-        guard let end = schedule.end(containing: model.now), let session = model.session,
-              session.end == end, session.list.id == schedule.listID else { return nil }
+        guard let session = model.session, session.scheduleID == schedule.id else { return nil }
+        let end = session.end
         if let breakEnd = model.breakEnd {
             return .init(text: "On a break until \(breakEnd.timeText)", color: .orange)
         }
@@ -39,12 +47,12 @@ struct ScheduleSettings: View {
 
     private var pendingTitle: String {
         guard let pending else { return "" }
-        guard let new = pending.new, new.end(containing: Date()) != nil else { return "“\(name(pending.old))” stops blocking right now" }
-        return "“\(name(new))” starts blocking right now"
+        guard let winner = pendingWinner else { return "“\(name(pending.old))” stops blocking right now" }
+        return "“\(name(winner.schedule))” starts blocking right now"
     }
 
     private var pendingMessage: String {
-        guard let end = pending?.new?.end(containing: Date()) else {
+        guard let end = pendingWinner?.end else {
             let end = pending?.old.end(containing: Date())?.timeText
             return end.map { "It would run until \($0)." } ?? ""
         }
@@ -65,8 +73,8 @@ struct ScheduleSettings: View {
                 .padding(16)
             }
             .confirmationDialog(pendingTitle, isPresented: Binding { pending != nil } set: { if !$0 { pending = nil } }) {
-                Button(pending?.new?.end(containing: Date()) == nil ? "Stop Blocking Now" : "Start Blocking Now") {
-                    if let pending { apply(pending) }
+                Button(pendingWinner == nil ? "Stop Blocking Now" : "Start Blocking Now") {
+                    if let pending { model.config.schedules = applied(pending) }
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {

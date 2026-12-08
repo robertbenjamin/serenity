@@ -124,3 +124,17 @@ import Testing
     #expect(Schedule.snapped(from: 540, to: 557) == 555)
     #expect(Schedule.snapped(from: 540, to: 600) == 600)
 }
+
+@Test func firstOverlappingScheduleWins() throws {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = try #require(TimeZone(identifier: "UTC"))
+    let monday = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 7, hour: 10)))
+    var off = Schedule(listID: UUID())
+    off.isEnabled = false
+    let upper = Schedule(listID: UUID())
+    var lower = Schedule(listID: UUID())
+    lower.end = 20 * 60
+    #expect([off, upper, lower].active(at: monday, calendar: calendar)?.schedule.id == upper.id)
+    #expect([off, lower, upper].active(at: monday, calendar: calendar)?.end == monday.addingTimeInterval(10 * 3600))
+    #expect([off].active(at: monday, calendar: calendar) == nil)
+}
