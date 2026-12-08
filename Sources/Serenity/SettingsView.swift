@@ -102,11 +102,11 @@ struct ListSettings: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            VStack(spacing: 0) {
-                List($model.config.lists, selection: $selection) { $list in
-                    TextField("Name", text: $list.name)
-                }
-                Divider()
+            List(model.config.lists, selection: Binding { selection ?? model.config.lists.first?.id } set: { selection = $0 }) { list in
+                Label(list.name, systemImage: list.mode == .block ? "nosign" : "checkmark.circle")
+            }
+            .listStyle(.sidebar)
+            .safeAreaInset(edge: .bottom) {
                 HStack {
                     Button("Add List", systemImage: "plus") { selection = model.addList() }
                     Button("Remove List", systemImage: "minus") {
@@ -120,9 +120,9 @@ struct ListSettings: View {
                 }
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
-                .padding(8)
+                .padding(10)
             }
-            .frame(width: 130)
+            .frame(width: 150)
             Divider()
             if let selected {
                 editor(for: selected)
@@ -132,13 +132,11 @@ struct ListSettings: View {
 
     private func editor(for list: Binding<BlockList>) -> some View {
         let id = list.wrappedValue.id
-        return VStack(alignment: .leading, spacing: 8) {
-            Picker("Mode", selection: list.mode) {
-                Text("Block these sites").tag(ListMode.block)
-                Text("Allow only these sites").tag(ListMode.allow)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
+        return VStack(alignment: .leading, spacing: 10) {
+            TextField("List name", text: list.name)
+                .labelsHidden()
+                .textFieldStyle(.roundedBorder)
+            ModePicker(mode: list.mode)
             .onChange(of: list.wrappedValue.mode) { Task { await model.compileAll() } }
 
             RuleEditor(text: Binding { model.texts[id] ?? "" } set: { model.setText($0, for: id) })
@@ -146,7 +144,9 @@ struct ListSettings: View {
                 .clipShape(.rect(cornerRadius: 6))
                 .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(.separator) }
 
-            Text("One rule per line: a site, a page, or a YouTube channel link. Start a line with + for an exception.")
+            Text(list.wrappedValue.mode == .block
+                ? "One site per line. Start a line with + to allow something anyway, such as a YouTube channel."
+                : "One site or YouTube channel per line. Everything else is blocked.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             HStack {
@@ -165,6 +165,43 @@ struct ListSettings: View {
                 defer { if scoped { url.stopAccessingSecurityScopedResource() } }
                 if let text = try? String(contentsOf: url, encoding: .utf8) { model.append(text, to: id) }
             }
+        }
+    }
+}
+
+struct ModePicker: NSViewRepresentable {
+    @Binding var mode: ListMode
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeNSView(context: Context) -> NSSegmentedControl {
+        let control = NSSegmentedControl(
+            labels: ["Block These Sites", "Allow Only These Sites"],
+            trackingMode: .selectOne,
+            target: context.coordinator,
+            action: #selector(Coordinator.changed(_:))
+        )
+        // SwiftUI's segmented picker cannot fill the width on macOS.
+        control.segmentDistribution = .fillEqually
+        control.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        control.setAccessibilityLabel("Mode")
+        return control
+    }
+
+    func updateNSView(_ control: NSSegmentedControl, context: Context) {
+        context.coordinator.parent = self
+        control.selectedSegment = mode == .block ? 0 : 1
+    }
+
+    final class Coordinator: NSObject {
+        var parent: ModePicker
+
+        init(_ parent: ModePicker) {
+            self.parent = parent
+        }
+
+        @objc func changed(_ control: NSSegmentedControl) {
+            parent.mode = control.selectedSegment == 0 ? .block : .allow
         }
     }
 }
