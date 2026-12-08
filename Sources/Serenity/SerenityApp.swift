@@ -27,7 +27,6 @@ struct SerenityApp: App {
         Window("Custom Duration", id: "custom") {
             CustomDurationView(model: model)
         }
-        .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
     }
 }
@@ -125,17 +124,17 @@ struct CustomDurationView: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text(model.customIsBreak ? "Take a Break" : "Start a Focus Session")
-                .font(.headline)
-            HStack {
+        VStack(alignment: .trailing, spacing: 14) {
+            HStack(spacing: 6) {
+                Text(model.customIsBreak ? "Break for" : "Focus for")
                 NumberField(label: "Minutes", value: $minutes, range: 1...720)
                 Text("minutes")
+                Spacer()
             }
             HStack {
-                Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
+                    .tint(nil)
                 Button(model.customIsBreak ? "Start Break" : "Start Focus") {
                     if model.customIsBreak {
                         model.takeBreak(minutes: minutes)
@@ -145,11 +144,11 @@ struct CustomDurationView: View {
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
-                .disabled(minutes < 1)
             }
         }
+        .navigationTitle(model.customIsBreak ? "Custom Break" : "Custom Focus")
         .padding(Layout.margin)
-        .frame(width: 280)
+        .frame(width: 260)
         .tint(.serenity)
     }
 }
