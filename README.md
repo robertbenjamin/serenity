@@ -51,7 +51,7 @@ sudo serenity-guard unlock            # starts the exit wait (10 minutes by defa
 sudo serenity-guard unlock --cancel   # changes your mind
 ```
 
-Without the guard installed, Locked mode only disables the Unfocus button.
+Without the guard installed, Locked mode only disables the End Focus menu item.
 
 ## How it works
 

@@ -70,7 +70,7 @@ struct MenuContent: View {
             if let breakEnd = model.breakEnd {
                 Button("End Break (\(model.remaining(until: breakEnd)) left)") { model.endBreak() }
             } else if model.config.breaksEnabled, model.lock == nil {
-                Button("Take \(model.config.breakMinutes) Minute Break") {
+                Button("Break for \(model.config.breakMinutes) Minutes") {
                     model.takeBreak(minutes: model.config.breakMinutes)
                 }
                 .disabled(model.breakAllowance < 1)
@@ -78,7 +78,7 @@ struct MenuContent: View {
                     .disabled(model.breakAllowance < 1)
             }
             Divider()
-            Button("Unfocus (\(model.remaining(until: session.end)) left)") { model.unfocus() }
+            Button("End Focus (\(model.remaining(until: session.end)) left)") { model.unfocus() }
                 .disabled(model.isLocked)
         } else {
             Button("Focus for \(model.config.focusMinutes) Minutes") {
@@ -125,13 +125,7 @@ struct CustomDurationView: View {
             Text(model.customIsBreak ? "Take a Break" : "Start a Focus Session")
                 .font(.headline)
             HStack {
-                TextField("Minutes", value: $minutes, format: .number)
-                    .labelsHidden()
-                    .textFieldStyle(.roundedBorder)
-                    .multilineTextAlignment(.trailing)
-                    .frame(width: 56)
-                Stepper("Minutes", value: $minutes, in: 1...720, step: 5)
-                    .labelsHidden()
+                NumberField(label: "Minutes", value: $minutes, range: 1...720)
                 Text("minutes")
             }
             HStack {
@@ -150,7 +144,7 @@ struct CustomDurationView: View {
                 .disabled(minutes < 1)
             }
         }
-        .padding(20)
+        .padding(Layout.margin)
         .frame(width: 280)
     }
 }

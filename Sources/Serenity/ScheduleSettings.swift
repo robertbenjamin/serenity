@@ -14,7 +14,7 @@ struct ScheduleSettings: View {
     private func propose(_ new: Schedule?, for old: Schedule) {
         let change = Change(old: old, new: new)
         let winner = model.config.schedules.active(at: Date())?.schedule
-        if applied(change).active(at: Date())?.schedule.id == winner?.id {
+        if new != nil, applied(change).active(at: Date())?.schedule.id == winner?.id {
             model.config.schedules = applied(change)
         } else {
             pending = change
@@ -47,11 +47,16 @@ struct ScheduleSettings: View {
 
     private var pendingTitle: String {
         guard let pending else { return "" }
+        if pending.new == nil { return "Remove the “\(name(pending.old))” schedule?" }
         guard let winner = pendingWinner else { return "“\(name(pending.old))” stops blocking right now" }
         return "“\(name(winner.schedule))” starts blocking right now"
     }
 
     private var pendingMessage: String {
+        if pending?.new == nil {
+            guard let pending, model.config.schedules.active(at: Date())?.schedule.id == pending.old.id else { return "" }
+            return pendingWinner.map { "“\(name($0.schedule))” takes over right now." } ?? "It stops blocking right now."
+        }
         guard let end = pendingWinner?.end else {
             let end = pending?.old.end(containing: Date())?.timeText
             return end.map { "It would run until \($0)." } ?? ""
@@ -70,10 +75,11 @@ struct ScheduleSettings: View {
                         }
                     }
                 }
-                .padding(16)
+                .padding(Layout.margin)
             }
             .confirmationDialog(pendingTitle, isPresented: Binding { pending != nil } set: { if !$0 { pending = nil } }) {
-                Button(pendingWinner == nil ? "Stop Blocking Now" : "Start Blocking Now") {
+                Button(pending?.new == nil ? "Remove" : pendingWinner == nil ? "Stop Blocking Now" : "Start Blocking Now",
+                       role: pending?.new == nil ? .destructive : nil) {
                     if let pending { model.config.schedules = applied(pending) }
                 }
                 Button("Cancel", role: .cancel) {}
@@ -92,7 +98,8 @@ struct ScheduleSettings: View {
                 schedule.isEnabled = false
                 model.config.schedules.append(schedule)
             }
-            .padding(8)
+            .buttonStyle(.borderless)
+            .padding(Layout.bar)
         }
     }
 }
@@ -120,8 +127,7 @@ struct ScheduleRow: View {
                                 ForEach(lists) { Text($0.name).tag($0.id) }
                             }
                             .buttonSizing(.flexible)
-                            .frame(width: 170)
-                            Spacer(minLength: 0)
+                            .frame(maxWidth: .infinity)
                             TimeField(label: "From", minutes: $schedule.start)
                             Text("to")
                             TimeField(label: "To", minutes: $schedule.end)
@@ -152,7 +158,7 @@ struct ScheduleRow: View {
                 if let status {
                     HStack(spacing: 6) {
                         Circle().fill(status.color).frame(width: 7, height: 7)
-                        Text(status.text).font(.callout).foregroundStyle(.secondary)
+                        Text(status.text).hint()
                     }
                     .accessibilityElement(children: .combine)
                 }

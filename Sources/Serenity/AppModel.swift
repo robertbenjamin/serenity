@@ -215,8 +215,8 @@ final class AppModel {
     func requestUnlock(cancel: Bool = false) {
         let wait = Int((lock?.exitWait ?? 0) / 60)
         let prompt = cancel
-            ? "Serenity wants to cancel the unlock and keep the session locked."
-            : "Serenity wants to unlock this session. It ends after a wait of \(wait) minutes."
+            ? "Serenity wants to cancel the unlock and keep the focus session locked."
+            : "Serenity wants to unlock this focus session. It ends after a wait of \(wait) minutes."
         let script = """
         do shell script quoted form of "\(GuardInfo.root)/serenity-guard" & " unlock\(cancel ? " --cancel" : "")" \
         with prompt "\(prompt)" with administrator privileges

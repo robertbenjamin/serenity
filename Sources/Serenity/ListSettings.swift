@@ -44,7 +44,7 @@ struct ListSettings: View {
                 }
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
-                .padding(10)
+                .padding(Layout.bar)
             }
             .frame(width: sidebarWidth.clamped(to: sidebarRange))
             Divider()
@@ -86,8 +86,7 @@ struct ListSettings: View {
                     : "One site or YouTube channel per line. Everything else is blocked.")
                 Text(isEdited ? "Edited. Nothing changes until you save." : model.summary(of: id))
             }
-            .font(.footnote)
-            .foregroundStyle(.secondary)
+            .hint()
             HStack {
                 Button("Import…") { isImporting = true }
                 Spacer()
@@ -107,7 +106,7 @@ struct ListSettings: View {
         } message: {
             Text("The new rules apply to your open tabs at once.")
         }
-        .padding()
+        .padding(Layout.margin)
         .fileImporter(isPresented: $isImporting, allowedContentTypes: [.plainText], allowsMultipleSelection: true) { result in
             guard let urls = try? result.get() else { return }
             for url in urls {

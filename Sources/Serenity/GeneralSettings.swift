@@ -39,7 +39,7 @@ struct GeneralSettings: View {
                 .disabled(!model.config.breaksEnabled)
             }
             Section {
-                Toggle("Locked mode", isOn: $model.config.lockedMode)
+                Toggle("Lock focus sessions", isOn: $model.config.lockedMode)
                 if model.guardStatus != nil {
                     LabeledContent("Exit wait") {
                         NumberField(
@@ -51,11 +51,11 @@ struct GeneralSettings: View {
                     }
                 }
             } header: {
-                Text("Lock")
+                Text("Locked Mode")
             } footer: {
                 Text(model.guardStatus != nil
-                    ? "The guard enforces locked sessions: no breaks, no changes, and browsers quit if Serenity is stopped. To leave early, unlock with your admin password and wait."
-                    : "While a session runs, you cannot stop it or change settings. The guard is not installed, so quitting Serenity still ends the block.")
+                    ? "The guard enforces locked focus sessions: no breaks, no changes, and browsers quit if Serenity is stopped. To leave early, unlock with your admin password and wait."
+                    : "While a focus session runs, you cannot end it or change settings. The guard is not installed, so quitting Serenity still ends the session.")
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             Section("System") {

@@ -7,6 +7,17 @@ extension Comparable {
     }
 }
 
+enum Layout {
+    static let margin = 20.0
+    static let bar = 10.0
+}
+
+extension View {
+    func hint() -> some View {
+        font(.footnote).foregroundStyle(.secondary)
+    }
+}
+
 extension Date {
     var timeText: String { formatted(date: .omitted, time: .shortened) }
 }
