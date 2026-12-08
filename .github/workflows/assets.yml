@@ -1,0 +1,30 @@
+name: Assets
+
+# Compiles Assets/Assets.xcassets into Assets.car. Run it by hand after changing a colour,
+# then commit the downloaded Assets.car: a Mac with only the Command Line Tools cannot compile it.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compile the asset catalog
+        run: |
+          mkdir out
+          xcrun actool Assets/Assets.xcassets --compile out --platform macosx \
+            --minimum-deployment-target 26.0 --accent-color AccentColor \
+            --output-partial-info-plist out/partial.plist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Assets
+          path: out/Assets.car
+          if-no-files-found: error
+          retention-days: 7
