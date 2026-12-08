@@ -65,7 +65,7 @@ With **Lock focus sessions** on, a running session cannot be ended or edited. Br
 - Browsers Serenity cannot read (Firefox, Arc, Brave and others) stay closed for the whole session.
 - Changing the clock does not end a session. A session lasts at most 24 hours.
 
-To leave early, choose **Unlock with Password…** in the menu, enter your Mac password and wait (10 minutes by default). The terminal works too:
+To leave early, choose **Unlock with Password** in the menu, enter your Mac password and wait (10 minutes by default). The terminal works too:
 
 ```sh
 sudo serenity-guard unlock            # starts the wait

@@ -72,11 +72,11 @@ struct MenuContent: View {
             Button("End Focus (\(model.remaining(until: session.end)) Left)") { model.unfocus() }
                 .disabled(model.isLocked)
             if let exit = model.guardStatus?.exitRemaining {
-                Button("Cancel Unlock (\(model.remaining(until: model.now.addingTimeInterval(exit))) Left)…") {
+                Button("Cancel Unlock (\(model.remaining(until: model.now.addingTimeInterval(exit))) Left)") {
                     model.requestUnlock(cancel: true)
                 }
             } else if model.lock != nil {
-                Button("Unlock with Password…") { model.requestUnlock() }
+                Button("Unlock with Password") { model.requestUnlock() }
             }
         } else {
             Button("Focus for \(model.config.focusMinutes) \(model.config.focusMinutes == 1 ? "Minute" : "Minutes")") {

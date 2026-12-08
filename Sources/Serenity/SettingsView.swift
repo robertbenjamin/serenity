@@ -34,12 +34,12 @@ struct LockBar: View {
                 if let exit = model.guardStatus?.exitRemaining {
                     Text("Unlocks at \(model.now.addingTimeInterval(exit).timeText)")
                     Spacer()
-                    Button("Cancel Unlock…") { model.requestUnlock(cancel: true) }
+                    Button("Cancel Unlock") { model.requestUnlock(cancel: true) }
                 } else {
                     Text("Locked until \(session.end.timeText)")
                     Spacer()
                     if model.lock != nil {
-                        Button("Unlock…") { model.requestUnlock() }
+                        Button("Unlock") { model.requestUnlock() }
                     }
                 }
             }
