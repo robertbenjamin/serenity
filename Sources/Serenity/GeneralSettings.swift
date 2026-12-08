@@ -4,6 +4,7 @@ struct GeneralSettings: View {
     @Bindable var model: AppModel
     @State private var isChoosingFolder = false
     @State private var isUninstalling = false
+    @State private var isLocking = false
 
     var body: some View {
         Form {
@@ -42,7 +43,17 @@ struct GeneralSettings: View {
                     .disabled(!model.config.breaksEnabled)
                 }
                 Section {
-                    Toggle("Lock focus sessions", isOn: $model.config.lockedMode)
+                    Toggle("Lock focus sessions", isOn: Binding { model.config.lockedMode } set: { isOn in
+                        if isOn, model.session != nil { isLocking = true } else { model.config.lockedMode = isOn }
+                    })
+                    .confirmationDialog("“\(model.session?.list.name ?? "")” locks right now", isPresented: $isLocking) {
+                        Button("Lock Now") { model.config.lockedMode = true }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        let wait = model.config.exitWaitMinutes ?? 10
+                        Text("It runs until \(model.session?.end.timeText ?? ""). You cannot end it or change settings before then."
+                            + (model.guardStatus != nil ? " To leave early, you need your admin password and a wait of \(wait) minutes." : ""))
+                    }
                     if model.guardStatus != nil {
                         LabeledContent("Exit wait") {
                             NumberField(
