@@ -4,6 +4,17 @@ import SwiftUI
 struct SerenityApp: App {
     @State private var model = AppModel()
 
+    init() {
+        NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { note in
+            let closing = note.object as? NSWindow
+            MainActor.assumeIsolated {
+                if !NSApp.windows.contains(where: { $0 !== closing && $0.canBecomeMain && $0.isVisible }) {
+                    NSApp.setActivationPolicy(.accessory)
+                }
+            }
+        }
+    }
+
     var body: some Scene {
         MenuBarExtra {
             MenuContent(model: model)
@@ -74,8 +85,8 @@ struct MenuContent: View {
         }
         Divider()
         Button("Settings…") {
-            NSApp.activate()
             openSettings()
+            bringToFront()
         }
         .keyboardShortcut(",")
         if model.guardStatus == nil {
@@ -87,8 +98,17 @@ struct MenuContent: View {
 
     private func openCustom(isBreak: Bool) {
         model.customIsBreak = isBreak
-        NSApp.activate()
         openWindow(id: "custom")
+        bringToFront()
+    }
+
+    private func bringToFront() {
+        // A menu bar app cannot take focus, so it becomes a regular app while one of its windows is open.
+        NSApp.setActivationPolicy(.regular)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+            NSApp.activate(ignoringOtherApps: true)
+            for window in NSApp.windows where window.canBecomeMain { window.makeKeyAndOrderFront(nil) }
+        }
     }
 }
 
