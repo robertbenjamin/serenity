@@ -97,22 +97,19 @@ struct ScheduleSettings: View {
             .withoutInitialFocus()
             .overlay {
                 if model.config.schedules.isEmpty {
-                    VStack(spacing: 10) {
-                        Image(systemName: "calendar")
-                            .font(.largeTitle)
-                            .foregroundStyle(.secondary)
-                            .accessibilityHidden(true)
-                        VStack(spacing: 2) {
-                            Text("No Schedules").font(.headline)
+                    VStack(spacing: Layout.margin) {
+                        VStack(spacing: 6) {
+                            Text("No Schedules").font(.title.weight(.semibold))
                             Text("A schedule starts a focus session on its own, on the days and at the times you pick.")
-                                .hint()
+                                .foregroundStyle(.secondary)
                                 .multilineTextAlignment(.center)
                         }
                         Button("Add Schedule", action: add)
                             .buttonStyle(.borderedProminent)
+                            .controlSize(.large)
                             .disabled(model.isLocked)
                     }
-                    .frame(maxWidth: 280)
+                    .frame(maxWidth: 340)
                 }
             }
             if !model.config.schedules.isEmpty {
