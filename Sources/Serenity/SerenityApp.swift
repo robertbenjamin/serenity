@@ -27,6 +27,7 @@ struct SerenityApp: App {
         Window("Custom Duration", id: "custom") {
             CustomDurationView(model: model)
         }
+        .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
     }
 }
@@ -61,8 +62,10 @@ struct MenuContent: View {
             Text("\(session.list.name), \(session.list.mode == .block ? "block list" : "allow list")")
             if let exit = model.guardStatus?.exitRemaining {
                 Text("Unlocks in \(model.remaining(until: Date.now.addingTimeInterval(exit)))")
+                Button("Cancel Unlock…") { model.requestUnlock(cancel: true) }
             } else if model.lock != nil {
                 Text("Locked by the guard")
+                Button("Unlock with Password…") { model.requestUnlock() }
             }
             if let breakEnd = model.breakEnd {
                 Button("End Break (\(model.remaining(until: breakEnd)) left)") { model.endBreak() }
@@ -118,18 +121,23 @@ struct CustomDurationView: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        Form {
-            TextField(model.customIsBreak ? "Break for" : "Focus for", value: $minutes, format: .number)
-                .frame(width: 180)
-            Text("minutes")
-                .foregroundStyle(.secondary)
-        }
-        .padding()
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("Cancel") { dismiss() }
+        VStack(alignment: .leading, spacing: 16) {
+            Text(model.customIsBreak ? "Take a Break" : "Start a Focus Session")
+                .font(.headline)
+            HStack {
+                TextField("Minutes", value: $minutes, format: .number)
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                    .multilineTextAlignment(.trailing)
+                    .frame(width: 56)
+                Stepper("Minutes", value: $minutes, in: 1...720, step: 5)
+                    .labelsHidden()
+                Text("minutes")
             }
-            ToolbarItem(placement: .confirmationAction) {
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
                 Button(model.customIsBreak ? "Start Break" : "Start Focus") {
                     if model.customIsBreak {
                         model.takeBreak(minutes: minutes)
@@ -138,8 +146,11 @@ struct CustomDurationView: View {
                     }
                     dismiss()
                 }
+                .keyboardShortcut(.defaultAction)
                 .disabled(minutes < 1)
             }
         }
+        .padding(20)
+        .frame(width: 280)
     }
 }

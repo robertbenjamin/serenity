@@ -207,6 +207,21 @@ final class AppModel {
         Task { await compileLock() }
     }
 
+    func requestUnlock(cancel: Bool = false) {
+        let wait = Int((lock?.exitWait ?? 0) / 60)
+        let prompt = cancel
+            ? "Serenity wants to cancel the unlock and keep the session locked."
+            : "Serenity wants to unlock this session. It ends after a wait of \(wait) minutes."
+        let script = """
+        do shell script quoted form of "\(GuardInfo.root)/serenity-guard" & " unlock\(cancel ? " --cancel" : "")" \
+        with prompt "\(prompt)" with administrator privileges
+        """
+        let process = Process()
+        process.executableURL = URL(filePath: "/usr/bin/osascript")
+        process.arguments = ["-e", script]
+        report { try process.run() }
+    }
+
     private func compileLock() async {
         guard let lock else { return }
         lockRules = await Task.detached { RuleSet(text: lock.rules, mode: lock.mode, channels: lock.channels) }.value
