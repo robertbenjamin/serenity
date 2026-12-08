@@ -143,7 +143,8 @@ struct ListSettings: View {
 
             RuleEditor(text: Binding { model.texts[id] ?? "" } set: { model.setText($0, for: id) })
                 .id(id)
-                .border(.separator)
+                .clipShape(.rect(cornerRadius: 6))
+                .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(.separator) }
 
             Text("One rule per line: a site, a page, or a YouTube channel link. Start a line with + for an exception.")
                 .font(.footnote)
@@ -177,7 +178,12 @@ struct RuleEditor: NSViewRepresentable {
         let scroll = NSTextView.scrollableTextView()
         guard let view = scroll.documentView as? NSTextView else { return scroll }
         view.delegate = context.coordinator
-        view.font = .monospacedSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
+        let style = NSMutableParagraphStyle()
+        style.lineSpacing = 3
+        view.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
+        view.defaultParagraphStyle = style
+        view.textContainerInset = NSSize(width: 6, height: 8)
+        view.textStorage?.delegate = context.coordinator
         view.isRichText = false
         view.allowsUndo = true
         view.isAutomaticQuoteSubstitutionEnabled = false
@@ -197,8 +203,25 @@ struct RuleEditor: NSViewRepresentable {
         view.string = text
     }
 
-    final class Coordinator: NSObject, NSTextViewDelegate {
+    final class Coordinator: NSObject, NSTextViewDelegate, NSTextStorageDelegate {
         var parent: RuleEditor
+
+        func textStorage(
+            _ storage: NSTextStorage,
+            didProcessEditing edited: NSTextStorageEditActions,
+            range: NSRange,
+            changeInLength: Int
+        ) {
+            guard edited.contains(.editedCharacters) else { return }
+            let text = storage.string as NSString
+            text.enumerateSubstrings(in: text.paragraphRange(for: range), options: [.byLines, .substringNotRequired]) { _, line, _, _ in
+                var start = line.location
+                while start < NSMaxRange(line), text.character(at: start) == 32 { start += 1 }
+                let first = start < NSMaxRange(line) ? text.character(at: start) : 0
+                let color: NSColor = first == 35 ? .secondaryLabelColor : first == 43 ? .systemGreen : .labelColor
+                storage.addAttribute(.foregroundColor, value: color, range: line)
+            }
+        }
 
         init(_ parent: RuleEditor) {
             self.parent = parent
