@@ -161,3 +161,14 @@ import Testing
     none.startBreak(seconds: 300)
     #expect(none.breakRemaining == nil)
 }
+
+@Test func guardClosesBrowsersTheBlockerCannotRead() {
+    let processes = Browser.supported.map(\.process)
+    #expect(Set(processes).count == processes.count)
+    #expect(Browser.unsupported.isDisjoint(with: processes))
+
+    #expect(Browser.toClose(silence: .seconds(1), unreadable: [:]) == Browser.unsupported)
+    #expect(Browser.toClose(silence: .seconds(1), unreadable: ["Arc": .seconds(5)]) == Browser.unsupported)
+    #expect(Browser.toClose(silence: .seconds(1), unreadable: ["Arc": .seconds(21)]) == Browser.unsupported.union(["Arc"]))
+    #expect(Browser.toClose(silence: .seconds(21), unreadable: [:]) == Browser.unsupported.union(processes))
+}

@@ -2,7 +2,7 @@ import Foundation
 import SerenityCore
 
 // Runs as a root LaunchDaemon. It keeps a locked session where nothing running as the user can
-// change it, and quits browsers whenever the blocker stops reporting that it is healthy.
+// change it, and quits browsers that the blocker does not read, or all of them when the blocker stops reporting.
 // Started by a normal user it is a dry run for development: paths come from the environment and nothing is quit.
 
 let isRoot = getuid() == 0
@@ -28,19 +28,14 @@ if CommandLine.arguments.dropFirst().first == "unlock" {
     exit(0)
 }
 
-let supportedBrowsers: Set = ["Safari", "Google Chrome"]
-let unsupportedBrowsers: Set = [
-    "firefox", "Arc", "Brave Browser", "Microsoft Edge", "Opera", "Vivaldi", "Orion", "Chromium", "DuckDuckGo",
-    "zen", "Tor Browser", "Google Chrome Canary", "Safari Technology Preview", "Dia", "Comet", "ChatGPT Atlas",
-]
-
 @MainActor
 final class Guard {
     private var lock: GuardLock?
     private var releasedFor = 0.0
     private let clock = ContinuousClock()
     private lazy var lastTick = clock.now
-    private lazy var lastHealthy = clock.now
+    private lazy var lastReport = clock.now
+    private var unreadable: [String: ContinuousClock.Instant] = [:]
     private lazy var lastSave = clock.now
     private lazy var lastRevive = clock.now
 
@@ -50,8 +45,9 @@ final class Guard {
         }
     }
 
-    func report(healthy: Bool, request: GuardLock?) -> GuardStatus {
-        if healthy { lastHealthy = clock.now }
+    func report(unreadable names: [String], request: GuardLock?) -> GuardStatus {
+        lastReport = clock.now
+        unreadable = Dictionary(uniqueKeysWithValues: Set(names).map { ($0, unreadable[$0] ?? clock.now) })
         if lock == nil, releasedFor <= 0, var request, request.remaining > 0 {
             request.remaining = min(request.remaining, 24 * 3600)
             request.exitWait = max(request.exitWait, 60)
@@ -59,7 +55,6 @@ final class Guard {
             request.breaks = nil
             request.breakRemaining = nil
             lock = request
-            lastHealthy = clock.now
             try? FileManager.default.removeItem(atPath: unlockFile)
             save()
             print("Locked \(request.name) for \(Int(request.remaining)) s")
@@ -76,7 +71,7 @@ final class Guard {
 
     func endBreak() -> GuardStatus {
         lock?.endBreak()
-        lastHealthy = clock.now
+        lastReport = clock.now
         save()
         return status
     }
@@ -134,11 +129,9 @@ final class Guard {
     }
 
     private func enforce() {
-        var doomed = unsupportedBrowsers
-        if clock.now - lastHealthy > .seconds(20) {
-            doomed.formUnion(supportedBrowsers)
-            revive()
-        }
+        let now = clock.now
+        let doomed = Browser.toClose(silence: now - lastReport, unreadable: unreadable.mapValues { now - $0 })
+        if now - lastReport > Browser.patience { revive() }
         var pids = [pid_t](repeating: 0, count: Int(proc_listallpids(nil, 0)) + 64)
         let count = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.size))
         var buffer = [CChar](repeating: 0, count: 4096)
@@ -186,10 +179,10 @@ final class Service: NSObject, NSXPCListenerDelegate, GuardXPC, Sendable {
         return true
     }
 
-    func report(healthy: Bool, lock: Data?, reply: @escaping @Sendable (Data) -> Void) {
+    func report(unreadable: [String], lock: Data?, reply: @escaping @Sendable (Data) -> Void) {
         Task { @MainActor in
             let request = lock.flatMap { try? JSONDecoder().decode(GuardLock.self, from: $0) }
-            reply((try? JSONEncoder().encode(guardian.report(healthy: healthy, request: request))) ?? Data())
+            reply((try? JSONEncoder().encode(guardian.report(unreadable: unreadable, request: request))) ?? Data())
         }
     }
 

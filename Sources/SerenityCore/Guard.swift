@@ -86,7 +86,8 @@ public struct GuardStatus: Codable, Sendable {
 }
 
 @objc public protocol GuardXPC {
-    func report(healthy: Bool, lock: Data?, reply: @escaping @Sendable (Data) -> Void)
+    /// - Parameter unreadable: process names of running browsers whose tabs the blocker cannot read or move right now.
+    func report(unreadable: [String], lock: Data?, reply: @escaping @Sendable (Data) -> Void)
     func takeBreak(seconds: Double, reply: @escaping @Sendable (Data) -> Void)
     func endBreak(reply: @escaping @Sendable (Data) -> Void)
 }

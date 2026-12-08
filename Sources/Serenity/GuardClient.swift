@@ -5,8 +5,8 @@ final class GuardClient {
     typealias Completion = @MainActor (GuardStatus?) -> Void
     private var connection: NSXPCConnection?
 
-    func report(healthy: Bool, lock: GuardLock?, completion: @escaping Completion) {
-        proxy(completion)?.report(healthy: healthy, lock: lock.flatMap { try? JSONEncoder().encode($0) }, reply: reply(completion))
+    func report(unreadable: [String], lock: GuardLock?, completion: @escaping Completion) {
+        proxy(completion)?.report(unreadable: unreadable, lock: lock.flatMap { try? JSONEncoder().encode($0) }, reply: reply(completion))
     }
 
     func takeBreak(seconds: Double, completion: @escaping Completion) {

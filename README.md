@@ -10,7 +10,7 @@ A small macOS menu bar app that blocks distracting websites while you focus.
 - **YouTube channels**: one line allows every video of a channel while the rest of YouTube stays blocked.
 - **Locked mode**: a session you cannot switch off on a whim.
 
-Works with Safari and Chrome on macOS 26 or later.
+Works with Safari, Chrome, Edge, Brave, Vivaldi, Opera, Arc, Dia, Comet and Chromium on macOS 26 or later.
 
 ## Install
 
@@ -61,8 +61,9 @@ A list in **Allow Only These Sites** mode blocks everything that is not on it.
 With **Lock focus sessions** on, a running session cannot be ended or edited. Breaks still work, within the budget you set before the session started. A small root service, the guard, enforces it:
 
 - The session and its break budget are stored where only root can change them.
-- If Serenity is quit or loses its browser permission, the guard closes Safari and Chrome until it is back.
-- Browsers Serenity cannot read (Firefox, Arc, Brave and others) stay closed for the whole session.
+- If Serenity is quit, the guard closes all browsers until it is back.
+- A browser that Serenity cannot read or move for 20 seconds is closed, for example when its permission is missing.
+- Browsers without tab access (Firefox, Orion, DuckDuckGo and others) stay closed for the whole session.
 - Changing the clock does not end a session. A session lasts at most 24 hours.
 
 To leave early, choose **Unlock with Password** in the menu, enter your Mac password and wait (10 minutes by default). The terminal works too:
@@ -88,7 +89,8 @@ Your lists stay in `~/Library/Application Support/Serenity`. A locked session mu
 
 ## Limits
 
-- Firefox is not supported: it does not expose tab addresses.
+- Firefox, Zen, Tor Browser, DuckDuckGo and ChatGPT Atlas are not supported: they do not expose tab addresses. Orion is not supported yet.
+- Only Safari and Chrome are in daily use here. The other browsers were checked against their own scripting dictionaries. If one misbehaves in a locked session, the guard closes it.
 - Videos embedded in other sites and web views inside other apps are not seen.
 - Anyone with your Mac password can remove the guard. The wait only applies to the official exit.
 - A browser the guard does not know by name, or another device, is not covered.
@@ -114,10 +116,10 @@ A local build is signed ad hoc, so macOS asks for the browser permission again a
 <details>
 <summary><b>How it works</b></summary>
 
-- Serenity reads the tab addresses of Safari and Chrome once a second with Apple Events and sends blocked tabs to a local block page. Tabs come back when the session ends or a break starts. Video tabs keep a Reopen link so they do not all start playing.
+- Serenity reads the tab addresses of the supported browsers once a second with Apple Events and sends blocked tabs to a local block page. Tabs come back when the session ends or a break starts. Video tabs keep a Reopen link so they do not all start playing.
 - The guard only listens to the exact Serenity build that was installed (checked by code hash), and it restarts Serenity if it stops.
 - [yt-dlp](https://github.com/yt-dlp/yt-dlp) looks up the videos of allowed YouTube channels. The installer puts it in the root-owned `/Library/Application Support/Serenity`, and installing again updates it.
 - Your data lives in `~/Library/Application Support/Serenity`, or in the settings folder you chose: `config.json` and `lists/*.txt`.
-- Another Chromium browser is one more line in `Browsers.names`.
+- Another Chromium browser is one more line in `Browser.supported`.
 
 </details>

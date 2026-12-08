@@ -1,45 +1,60 @@
 import AppKit
+import SerenityCore
+
+private extension Browser {
+    var frontTab: String { scripting == .safari ? "current tab" : "active tab" }
+}
 
 enum Browsers {
-    static let names = ["com.apple.Safari": "Safari", "com.google.Chrome": "Chrome"]
-    private static let frontTab = ["com.apple.Safari": "current tab", "com.google.Chrome": "active tab"]
-
+    private static let known = Dictionary(uniqueKeysWithValues: Browser.supported.map { ($0.process, $0) })
     private static var access: [String: Bool] = [:]
     private static var asking: Set<String> = []
     private static var readers: [String: NSAppleScript] = [:]
 
+    /// The running browsers by bundle identifier. They are found by process name, as the guard finds them,
+    /// so a variant with its own identifier (a beta, Opera GX) is read too and not only left open.
+    private static var running: [String: Browser] {
+        var result: [String: Browser] = [:]
+        for app in NSWorkspace.shared.runningApplications {
+            guard let id = app.bundleIdentifier, let process = app.executableURL?.lastPathComponent else { continue }
+            result[id] = known[process]
+        }
+        return result
+    }
+
     static var denied: [String] {
-        access.filter { !$0.value }.compactMap { names[$0.key] }.sorted()
+        running.filter { access[$0.key] == false }.map(\.value.name).sorted()
     }
 
-    private static var running: [String] {
-        names.keys.filter { !NSRunningApplication.runningApplications(withBundleIdentifier: $0).isEmpty }
+    /// Process names of the running browsers whose tabs cannot be read right now.
+    static var unreadable: Set<String> {
+        Set(running.filter { access[$0.key] != true }.map(\.value.process))
     }
 
-    static var isHealthy: Bool {
-        running.allSatisfy { access[$0] == true }
+    static func process(of id: String) -> String? {
+        running[id]?.process
     }
 
     static func prepare() {
-        for id in running where access[id] != true { requestAccess(to: id) }
+        for id in running.keys where access[id] != true { requestAccess(to: id) }
     }
 
     static func tabs() -> [String: [String]] {
         var result: [String: [String]] = [:]
-        for id in running {
+        for (id, browser) in running {
             guard access[id] == true else {
                 requestAccess(to: id)
                 continue
             }
             if readers[id] == nil {
+                var read = "set end of found to (URL of \(browser.frontTab) of w)"
+                if browser.scripting == .safari { read = "try\n\(read)\nend try" }
                 readers[id] = NSAppleScript(source: """
                 set found to {}
                 with timeout of 2 seconds
                     tell application id "\(id)"
                         repeat with w in windows
-                            try
-                                set end of found to (URL of \(frontTab[id] ?? "active tab") of w)
-                            end try
+                            \(read)
                         end repeat
                     end tell
                 end timeout
@@ -63,7 +78,7 @@ enum Browsers {
         func quoted(_ text: String) -> String {
             "\"" + text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
         }
-        let tab = "\(frontTab[id] ?? "active tab") of w"
+        let tab = "\(running[id]?.frontTab ?? "active tab") of w"
         let cases = moves.map { "if u is \(quoted($0.key)) then set URL of \(tab) to \(quoted($0.value))" }
         let front = NSWorkspace.shared.frontmostApplication
         var error: NSDictionary?
