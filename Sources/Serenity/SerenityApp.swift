@@ -69,7 +69,7 @@ struct MenuContent: View {
             }
             if let breakEnd = model.breakEnd {
                 Button("End Break (\(model.remaining(until: breakEnd)) left)") { model.endBreak() }
-            } else if model.config.breaksEnabled, model.lock == nil {
+            } else if model.canTakeBreaks {
                 Button("Break for \(model.config.breakMinutes) Minutes") {
                     model.takeBreak(minutes: model.config.breakMinutes)
                 }

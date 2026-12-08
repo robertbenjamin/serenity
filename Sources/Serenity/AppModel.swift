@@ -98,7 +98,10 @@ final class AppModel {
 
     var isLocked: Bool { lock != nil || config.lockedMode && session != nil }
 
+    var canTakeBreaks: Bool { lock.map { ($0.breakAllowance ?? 0) > 0 } ?? config.breaksEnabled }
+
     var breakAllowance: TimeInterval {
+        if lock != nil { return guardStatus?.breakBudget ?? 0 }
         let periodStart = now.addingTimeInterval(-TimeInterval(config.breakPeriodHours) * 3600)
         let used = breaks.filter { $0.start > periodStart }.reduce(0) { $0 + $1.length }
         return max(0, TimeInterval(config.breakAllowanceMinutes) * 60 - used)
@@ -131,7 +134,11 @@ final class AppModel {
     }
 
     func takeBreak(minutes: Int) {
-        guard let session, config.breaksEnabled, lock == nil else { return }
+        guard lock == nil else {
+            guardClient.takeBreak(seconds: TimeInterval(minutes) * 60) { [weak self] in self?.apply($0) }
+            return
+        }
+        guard let session, config.breaksEnabled else { return }
         let length = min(TimeInterval(minutes) * 60, breakAllowance, session.end.timeIntervalSinceNow)
         guard length > 0 else { return }
         breaks.append((.now, length))
@@ -139,6 +146,10 @@ final class AppModel {
     }
 
     func endBreak() {
+        guard lock == nil else {
+            guardClient.endBreak { [weak self] in self?.apply($0) }
+            return
+        }
         guard breakEnd != nil, let last = breaks.indices.last else { return }
         breaks[last].length = min(breaks[last].length, Date.now.timeIntervalSince(breaks[last].start))
         breakEnd = nil
@@ -149,7 +160,7 @@ final class AppModel {
         sync()
         if let end = focusEnd, end <= now { focusEnd = nil }
         if let end = breakEnd, end <= now { breakEnd = nil }
-        let active = lock != nil ? lockRules : breakEnd == nil ? session.flatMap { rules[$0.list.id] } : nil
+        let active = breakEnd != nil ? nil : lock != nil ? lockRules : session.flatMap { rules[$0.list.id] }
         if active != nil || wasBlocking {
             enforce(active)
         } else {
@@ -187,7 +198,9 @@ final class AppModel {
                 name: session.list.name,
                 mode: session.list.mode,
                 rules: texts[session.list.id] ?? "",
-                channels: channels.filter { used.contains($0.key) }
+                channels: channels.filter { used.contains($0.key) },
+                breakAllowance: config.breaksEnabled ? TimeInterval(config.breakAllowanceMinutes) * 60 : 0,
+                breakPeriod: TimeInterval(config.breakPeriodHours) * 3600
             )
         }
         guardClient.report(healthy: Browsers.isHealthy, lock: request) { [weak self] in self?.apply($0) }
@@ -201,6 +214,12 @@ final class AppModel {
         }
         let end = Date.now.addingTimeInterval(status?.remaining ?? 0)
         if abs(end.timeIntervalSince(lockEnd)) > 2 { lockEnd = end }
+        if status?.id != nil, status?.id == lock?.id {
+            let breakEnd = status?.breakRemaining.map { Date.now.addingTimeInterval($0) }
+            if (breakEnd == nil) != (self.breakEnd == nil) || abs(breakEnd?.timeIntervalSince(self.breakEnd ?? .now) ?? 0) > 2 {
+                self.breakEnd = breakEnd
+            }
+        }
         guard status?.id != lock?.id else { return }
         lock = status.flatMap { status in
             FileManager.default.contents(atPath: status.lockFile)

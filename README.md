@@ -58,9 +58,9 @@ A list in **Allow Only These Sites** mode blocks everything that is not on it.
 
 ## Locked mode
 
-With **Lock focus sessions** on, a running session cannot be ended, paused or edited. A small root service, the guard, enforces it:
+With **Lock focus sessions** on, a running session cannot be ended or edited. Breaks still work, within the budget you set before the session started. A small root service, the guard, enforces it:
 
-- The session is stored where only root can change it.
+- The session and its break budget are stored where only root can change them.
 - If Serenity is quit or loses its browser permission, the guard closes Safari and Chrome until it is back.
 - Browsers Serenity cannot read (Firefox, Arc, Brave and others) stay closed for the whole session.
 - Changing the clock does not end a session. A session lasts at most 24 hours.

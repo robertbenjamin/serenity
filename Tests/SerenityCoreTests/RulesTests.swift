@@ -138,3 +138,25 @@ import Testing
     #expect([off, lower, upper].active(at: monday, calendar: calendar)?.end == monday.addingTimeInterval(10 * 3600))
     #expect([off].active(at: monday, calendar: calendar) == nil)
 }
+
+@Test func lockedBreaksStayWithinTheBudget() {
+    var lock = GuardLock(remaining: 7200, exitWait: 600, name: "Day", mode: .block, rules: "", channels: [:], breakAllowance: 600, breakPeriod: 3600)
+    lock.startBreak(seconds: 900)
+    #expect(lock.breakRemaining == 600)
+    lock.advance(by: 200)
+    lock.endBreak()
+    #expect(lock.breakRemaining == nil)
+    #expect(lock.breakBudget == 400)
+    lock.startBreak(seconds: 300)
+    lock.advance(by: 300)
+    #expect(lock.breakRemaining == nil)
+    #expect(lock.breakBudget == 100)
+    lock.advance(by: 3200)
+    #expect(lock.breakBudget == 300)
+    lock.advance(by: 400)
+    #expect(lock.breakBudget == 600)
+
+    var none = GuardLock(remaining: 7200, exitWait: 600, name: "Day", mode: .block, rules: "", channels: [:])
+    none.startBreak(seconds: 300)
+    #expect(none.breakRemaining == nil)
+}

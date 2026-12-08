@@ -56,17 +56,39 @@ final class Guard {
             request.remaining = min(request.remaining, 24 * 3600)
             request.exitWait = max(request.exitWait, 60)
             request.exitRemaining = nil
+            request.breaks = nil
+            request.breakRemaining = nil
             lock = request
             lastHealthy = clock.now
             try? FileManager.default.removeItem(atPath: unlockFile)
             save()
             print("Locked \(request.name) for \(Int(request.remaining)) s")
         }
+        return status
+    }
+
+    // The guard counts break time itself: the app forgets its own count when it is restarted.
+    func takeBreak(seconds: Double) -> GuardStatus {
+        lock?.startBreak(seconds: seconds)
+        save()
+        return status
+    }
+
+    func endBreak() -> GuardStatus {
+        lock?.endBreak()
+        lastHealthy = clock.now
+        save()
+        return status
+    }
+
+    private var status: GuardStatus {
         var status = GuardStatus(lockFile: lockFile)
         status.id = lock?.id
         status.remaining = lock?.remaining ?? 0
         status.exitRemaining = lock?.exitRemaining
         status.releasedFor = releasedFor
+        status.breakRemaining = lock?.breakRemaining
+        status.breakBudget = lock?.breakBudget ?? 0
         return status
     }
 
@@ -79,7 +101,7 @@ final class Guard {
             try? FileManager.default.removeItem(atPath: unlockFile)
             return
         }
-        current.remaining -= elapsed
+        current.advance(by: elapsed)
         let wasExiting = current.exitRemaining != nil
         if FileManager.default.fileExists(atPath: unlockFile) {
             current.exitRemaining = (current.exitRemaining ?? current.exitWait) - elapsed
@@ -97,12 +119,12 @@ final class Guard {
         }
         lock = current
         if now - lastSave > .seconds(10) || wasExiting != (current.exitRemaining != nil) { save() }
-        enforce()
+        if current.breakRemaining == nil { enforce() }
     }
 
     private func save() {
         lastSave = clock.now
-        guard let data = try? JSONEncoder().encode(lock) else { return }
+        guard lock != nil, let data = try? JSONEncoder().encode(lock) else { return }
         do {
             try data.write(to: URL(filePath: lockFile), options: .atomic)
         } catch {
@@ -168,6 +190,14 @@ final class Service: NSObject, NSXPCListenerDelegate, GuardXPC, Sendable {
             let request = lock.flatMap { try? JSONDecoder().decode(GuardLock.self, from: $0) }
             reply((try? JSONEncoder().encode(guardian.report(healthy: healthy, request: request))) ?? Data())
         }
+    }
+
+    func takeBreak(seconds: Double, reply: @escaping @Sendable (Data) -> Void) {
+        Task { @MainActor in reply((try? JSONEncoder().encode(guardian.takeBreak(seconds: seconds))) ?? Data()) }
+    }
+
+    func endBreak(reply: @escaping @Sendable (Data) -> Void) {
+        Task { @MainActor in reply((try? JSONEncoder().encode(guardian.endBreak())) ?? Data()) }
     }
 }
 

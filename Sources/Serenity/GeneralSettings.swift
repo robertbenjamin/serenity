@@ -56,7 +56,7 @@ struct GeneralSettings: View {
                     Text("Locked Mode")
                 } footer: {
                     Text(model.guardStatus != nil
-                        ? "The guard enforces locked focus sessions: no breaks, no changes, and browsers quit if Serenity is stopped. To leave early, unlock with your admin password and wait."
+                        ? "The guard enforces locked focus sessions: no changes, breaks only within your budget, and browsers quit if Serenity is stopped. To leave early, unlock with your admin password and wait."
                         : "While a focus session runs, you cannot end it or change settings. The guard is not installed, so quitting Serenity still ends the session.")
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
