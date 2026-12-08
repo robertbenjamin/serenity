@@ -40,7 +40,7 @@ if [ "${1:-}" = "--pkg" ]; then
   mkdir -p "$stage/build"
   cp Scripts/install.sh "$stage/postinstall"
   ditto "$app" "$stage/build/Serenity.app"
-  cp "$zip" build/serenity-guard "$stage/build/"
+  cp build/serenity-guard "$stage/build/"
   version="$(plutil -extract CFBundleShortVersionString raw Scripts/Info.plist)"
   pkgbuild --nopayload --scripts "$stage" --identifier com.robertbenjamin.Serenity --version "$version" build/Serenity.pkg
   rm -rf "$stage"

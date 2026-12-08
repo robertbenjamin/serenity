@@ -25,7 +25,7 @@ rm -rf /Applications/Serenity.app "$root/yt-dlp"
 ditto build/Serenity.app /Applications/Serenity.app
 # A package stores extended attributes as ._ files, which would break the app's signature.
 find /Applications/Serenity.app -name '._*' -delete
-ditto -x -k build/yt-dlp_macos.zip "$root/yt-dlp"
+ditto -x -k /Applications/Serenity.app/Contents/Resources/yt-dlp_macos.zip "$root/yt-dlp"
 install -m 755 build/serenity-guard "$root/serenity-guard"
 ln -sf "$root/serenity-guard" /usr/local/bin/serenity-guard
 # The guard only accepts connections from the app build with this code hash.
