@@ -44,14 +44,18 @@ struct GeneralSettings: View {
                 }
                 Section {
                     Toggle("Lock focus sessions", isOn: Binding { model.config.lockedMode } set: { isOn in
-                        if isOn, model.session != nil { isLocking = true } else { model.config.lockedMode = isOn }
+                        if isOn { isLocking = true } else { model.config.lockedMode = false }
                     })
-                    .confirmationDialog("“\(model.session?.list.name ?? "")” locks right now", isPresented: $isLocking) {
-                        Button("Lock Now") { model.config.lockedMode = true }
+                    .confirmationDialog(
+                        model.session.map { "“\($0.list.name)” locks right now" } ?? "Lock focus sessions?",
+                        isPresented: $isLocking
+                    ) {
+                        Button(model.session == nil ? "Turn On" : "Lock Now") { model.config.lockedMode = true }
                         Button("Cancel", role: .cancel) {}
                     } message: {
                         let wait = model.config.exitWaitMinutes ?? 10
-                        Text("It runs until \(model.session?.end.timeText ?? ""). You cannot end it or change settings before then."
+                        Text((model.session.map { "It runs until \($0.end.timeText). You cannot end it or change settings before then." }
+                            ?? "Every focus session locks when it starts. You cannot end it or change settings until it is over.")
                             + (model.guardStatus != nil ? " To leave early, you need your admin password and a wait of \(wait) minutes." : ""))
                     }
                     if model.guardStatus != nil {
