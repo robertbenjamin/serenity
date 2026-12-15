@@ -65,7 +65,7 @@ struct MenuContent: View {
                     Button(next.map { "Next Break at \($0.timeText)" } ?? "No Breaks Left") {}
                         .disabled(true)
                 }
-                Button("Custom Break…") { openCustom(isBreak: true) }
+                Button("Custom Break…") { openCustom() }
                     .disabled(minutes < 1)
             }
             Divider()
@@ -82,7 +82,7 @@ struct MenuContent: View {
             Button("Focus for \(model.config.focusMinutes) \(model.config.focusMinutes == 1 ? "Minute" : "Minutes")") {
                 model.focus(minutes: model.config.focusMinutes)
             }
-            Button("Custom Focus…") { openCustom(isBreak: false) }
+            Button("Custom Focus…") { openCustom() }
         }
         Divider()
         Button("Settings…") {
@@ -97,28 +97,9 @@ struct MenuContent: View {
         }
     }
 
-    private func openCustom(isBreak: Bool) {
-        // The menu has to close before a modal alert can run.
-        DispatchQueue.main.async {
-            let alert = NSAlert()
-            alert.messageText = isBreak ? "Custom Break" : "Custom Focus"
-            alert.informativeText = isBreak ? "Break length in minutes" : "Focus length in minutes"
-            alert.addButton(withTitle: isBreak ? "Start Break" : "Start Focus")
-            alert.addButton(withTitle: "Cancel")
-            let field = NSTextField(string: String(isBreak ? model.config.breakMinutes : model.config.focusMinutes))
-            field.frame = NSRect(x: 0, y: 0, width: 228, height: 22)
-            field.setAccessibilityLabel("Minutes")
-            let digits = DigitsOnly()
-            field.delegate = digits
-            alert.accessoryView = field
-            alert.window.initialFirstResponder = field
-            NSApp.setActivationPolicy(.regular)
-            NSApp.activate(ignoringOtherApps: true)
-            let response = alert.runModal()
-            if !NSApp.windows.contains(where: { $0.canBecomeMain && $0.isVisible }) { NSApp.setActivationPolicy(.accessory) }
-            guard response == .alertFirstButtonReturn, let minutes = Int(field.stringValue), minutes > 0 else { return }
-            if isBreak { model.takeBreak(minutes: min(minutes, 720)) } else { model.focus(minutes: min(minutes, 720)) }
-        }
+    private func openCustom() {
+        // Shown while the menu is still open, the panel loses key status to the app in front when the menu closes.
+        RunLoop.main.perform(inModes: [.default]) { MainActor.assumeIsolated { CustomPanel.show(model: model) } }
     }
 
     private func bringToFront() {
@@ -126,14 +107,77 @@ struct MenuContent: View {
         NSApp.setActivationPolicy(.regular)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
             NSApp.activate(ignoringOtherApps: true)
-            for window in NSApp.windows where window.canBecomeMain { window.makeKeyAndOrderFront(nil) }
+            for window in NSApp.windows where window.canBecomeMain && window.isVisible { window.makeKeyAndOrderFront(nil) }
         }
     }
 }
 
-final class DigitsOnly: NSObject, NSTextFieldDelegate {
-    func controlTextDidChange(_ note: Notification) {
-        guard let field = note.object as? NSTextField else { return }
-        field.stringValue = String(field.stringValue.filter { $0.isASCII && $0.isNumber }.prefix(3))
+/// A panel that takes the keyboard without making Serenity the active app, so it needs no Dock icon and
+/// no activation. Not a modal alert: a modal stops the main actor, and the guard then quits browsers.
+enum CustomPanel {
+    private static var panel: NSPanel?
+
+    static func show(model: AppModel) {
+        if let panel, panel.isVisible { return panel.makeKeyAndOrderFront(nil) }
+        // A fresh panel each time, laid out before it is shown: a reused or unsized panel came up blank.
+        let panel = NSPanel(contentRect: .zero, styleMask: [.titled, .closable, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.level = .floating
+        panel.hidesOnDeactivate = false
+        panel.isReleasedWhenClosed = false
+        panel.title = model.session != nil ? "Custom Break" : "Custom Focus"
+        let host = NSHostingController(rootView: CustomLength(model: model) { panel.close() })
+        panel.contentViewController = host
+        panel.setContentSize(host.view.fittingSize)
+        panel.center()
+        panel.makeKeyAndOrderFront(nil)
+        self.panel = panel
+    }
+}
+
+struct CustomLength: View {
+    let model: AppModel
+    @State private var text = ""
+    @FocusState private var isFocused: Bool
+    let close: () -> Void
+
+    // The menu offers a custom break during a session and a custom focus outside one.
+    private var isBreak: Bool { model.session != nil }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(isBreak ? "Break length in minutes" : "Focus length in minutes")
+            TextField("Minutes", text: $text)
+                .labelsHidden()
+                .textFieldStyle(.roundedBorder)
+                .focused($isFocused)
+                .onChange(of: text) { _, new in
+                    let digits = String(new.filter { $0.isASCII && $0.isNumber }.prefix(3))
+                    if digits != new { text = digits }
+                }
+                .onSubmit(start)
+            HStack {
+                Spacer()
+                Button("Cancel", action: close)
+                    .keyboardShortcut(.cancelAction)
+                // Return starts through onSubmit: a default button as well could start twice.
+                Button(isBreak ? "Start Break" : "Start Focus", action: start)
+                    .buttonStyle(.borderedProminent)
+            }
+        }
+        .padding(20)
+        .frame(width: 268)
+        .tint(.serenity)
+        .onAppear {
+            text = String(isBreak ? model.config.breakMinutes : model.config.focusMinutes)
+            // Focus set during onAppear is dropped: the panel is not key yet.
+            DispatchQueue.main.async { isFocused = true }
+        }
+    }
+
+    private func start() {
+        let wasBreak = isBreak
+        close()
+        guard let minutes = Int(text), minutes > 0 else { return }
+        if wasBreak { model.takeBreak(minutes: min(minutes, 720)) } else { model.focus(minutes: min(minutes, 720)) }
     }
 }
