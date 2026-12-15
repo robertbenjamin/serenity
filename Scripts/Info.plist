@@ -12,16 +12,16 @@
 	<string>Serenity</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
-	<key>NSAccentColorName</key>
-	<string>AccentColor</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.3.0</string>
+	<string>0.3.1</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>26.0</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSAccentColorName</key>
+	<string>AccentColor</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Serenity reads the addresses of your browser tabs to block distracting sites during a focus session.</string>
 </dict>
