@@ -94,33 +94,33 @@ public struct BrowserWatch: Sendable {
     /// and a busy browser or a permission question that waits for an answer is a short failure.
     public static let patience = Duration.seconds(20)
 
-    private var lastReport: ContinuousClock.Instant
-    private var unreadable: [String: ContinuousClock.Instant] = [:]
+    private var lastReport: SuspendingClock.Instant
+    private var unreadable: [String: SuspendingClock.Instant] = [:]
 
-    public init(at now: ContinuousClock.Instant) {
+    public init(at now: SuspendingClock.Instant) {
         lastReport = now
     }
 
     /// The blocker reported. A process counts as unreadable from the first report in a row that names it.
     /// The guard closes processes as root, so a name that is not in the table is ignored.
-    public mutating func report(unreadable names: [String], at now: ContinuousClock.Instant) {
+    public mutating func report(unreadable names: [String], at now: SuspendingClock.Instant) {
         lastReport = now
         let browsers = Set(names).intersection(Browser.supported.map(\.process))
         unreadable = Dictionary(uniqueKeysWithValues: browsers.map { ($0, unreadable[$0] ?? now) })
     }
 
     /// Enforcing starts: a lock began or a break ended. What was unreadable before gets the full patience again.
-    public mutating func restart(at now: ContinuousClock.Instant) {
+    public mutating func restart(at now: SuspendingClock.Instant) {
         lastReport = now
         unreadable = unreadable.mapValues { _ in now }
     }
 
     /// The blocker has not reported for too long: it was quit or it hangs.
-    public func isSilent(at now: ContinuousClock.Instant) -> Bool {
+    public func isSilent(at now: SuspendingClock.Instant) -> Bool {
         now - lastReport > Self.patience
     }
 
-    public func toClose(at now: ContinuousClock.Instant) -> Set<String> {
+    public func toClose(at now: SuspendingClock.Instant) -> Set<String> {
         var doomed = Self.unsupported
         if isSilent(at: now) { doomed.formUnion(Browser.supported.map(\.process)) }
         return doomed.union(unreadable.filter { now - $0.value > Self.patience }.keys)

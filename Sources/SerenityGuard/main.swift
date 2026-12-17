@@ -33,8 +33,10 @@ final class Guard {
     private var lock: GuardLock?
     private var releasedFor = 0.0
     private let clock = ContinuousClock()
+    // The watch must not count sleep: after a wake the guard can tick before the blocker reports.
+    private let awake = SuspendingClock()
     private lazy var lastTick = clock.now
-    private lazy var watch = BrowserWatch(at: clock.now)
+    private lazy var watch = BrowserWatch(at: awake.now)
     private lazy var lastSave = clock.now
     private lazy var lastRevive = clock.now
 
@@ -45,7 +47,7 @@ final class Guard {
     }
 
     func report(unreadable names: [String], request: GuardLock?) -> GuardStatus {
-        watch.report(unreadable: names, at: clock.now)
+        watch.report(unreadable: names, at: awake.now)
         if lock == nil, releasedFor <= 0, var request, request.remaining > 0 {
             request.remaining = min(request.remaining, 24 * 3600)
             request.exitWait = max(request.exitWait, 60)
@@ -53,7 +55,7 @@ final class Guard {
             request.breaks = nil
             request.breakRemaining = nil
             lock = request
-            watch.restart(at: clock.now)
+            watch.restart(at: awake.now)
             try? FileManager.default.removeItem(atPath: unlockFile)
             save()
             print("Locked \(request.name) for \(Int(request.remaining)) s")
@@ -70,7 +72,7 @@ final class Guard {
 
     func endBreak() -> GuardStatus {
         lock?.endBreak()
-        watch.restart(at: clock.now)
+        watch.restart(at: awake.now)
         save()
         return status
     }
@@ -128,7 +130,7 @@ final class Guard {
     }
 
     private func enforce() {
-        let now = clock.now
+        let now = awake.now
         let doomed = watch.toClose(at: now)
         if watch.isSilent(at: now) { revive() }
         var pids = [pid_t](repeating: 0, count: Int(proc_listallpids(nil, 0)) + 64)

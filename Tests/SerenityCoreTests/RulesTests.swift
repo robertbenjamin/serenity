@@ -168,7 +168,7 @@ import Testing
     let unsupported = BrowserWatch.unsupported
     #expect(unsupported.isDisjoint(with: processes))
 
-    let start = ContinuousClock.now
+    let start = SuspendingClock.now
     var watch = BrowserWatch(at: start)
     #expect(watch.toClose(at: start + .seconds(1)) == unsupported)
 
