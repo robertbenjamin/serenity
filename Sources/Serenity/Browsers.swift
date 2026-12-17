@@ -26,6 +26,8 @@ enum Browsers {
             running[id] = browser
         }
         seen.merge(running) { $1 }
+        // A question can hang when its browser quits before the answer: the next launch must ask again.
+        asking.formIntersection(running.keys)
     }
 
     /// Names of the browsers that Serenity may not read. A browser stays listed after the guard closed it.
