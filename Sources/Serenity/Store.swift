@@ -19,6 +19,8 @@ nonisolated struct Config: Codable, Sendable {
     var lockedMode = false
     var showCountdown = true
     var updatesYtDlp = true
+    // Optional, like every setting added later: an older config.json without it must still load.
+    var downloadsUpdates: Bool?
     var exitWaitMinutes: Int?
 
     init() {

@@ -77,6 +77,7 @@ struct GeneralSettings: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 Section("System") {
+                    Toggle("Download updates automatically", isOn: Binding { model.config.downloadsUpdates ?? true } set: { model.config.downloadsUpdates = $0 })
                     Toggle("Keep the YouTube helper up to date", isOn: $model.config.updatesYtDlp)
                     LabeledContent("Settings folder") {
                         Text(Store.shared.pathComponents.suffix(2).joined(separator: "/"))

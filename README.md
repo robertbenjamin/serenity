@@ -38,7 +38,9 @@ No extra security step is needed this way.
 2. Start a focus session from the menu. macOS asks once per browser if Serenity may read its tabs: click **Allow**.
 3. Open **Settings…** from the menu to edit your lists and schedules.
 
-To update, install the newest package again. Your lists and settings stay.
+Serenity downloads updates by itself. When one is ready and no focus session is running, choose **Update to …** in the menu and enter your Mac password. macOS may then ask again if Serenity may read your browser's tabs: click **Allow**. Your lists and settings stay.
+
+To turn this off, use **Download updates automatically** in Settings, General. You can also install the newest package again by hand.
 
 ## Lists
 

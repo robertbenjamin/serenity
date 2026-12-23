@@ -44,6 +44,9 @@ final class AppModel {
     private(set) var guardStatus: GuardStatus?
     private(set) var lock: GuardLock?
     private(set) var drafts: [UUID: Draft] = [:]
+    private(set) var update: Release?
+    private(set) var isUpdating = false
+    private(set) var updateFailed = false
 
     private var breaks: [(start: Date, length: TimeInterval)] = []
     private var skippedUntil: Date?
@@ -53,6 +56,7 @@ final class AppModel {
     private var failedChannels: [String: Date] = [:]
     private var edits: [UUID: Task<Void, Never>] = [:]
     private var isRefreshing = false
+    private var updateChecked = Date.distantPast
     private var lockRules: RuleSet?
     private var lockEnd = Date.distantPast
     private var isLoading = false
@@ -491,9 +495,39 @@ final class AppModel {
 
     private func maintain() async {
         await refreshChannels()
+        await downloadUpdate()
         let checked = UserDefaults.standard.object(forKey: "ytDlpChecked") as? Date ?? .distantPast
         guard config.updatesYtDlp, checked < Date.now.addingTimeInterval(-7 * 86400) else { return }
         if (try? await YtDlp.update()) != nil { UserDefaults.standard.set(Date.now, forKey: "ytDlpChecked") }
+    }
+
+    /// An update restarts Serenity, and the installer refuses to run during a locked session.
+    var canUpdate: Bool {
+        session == nil && config.schedules.active(at: now.addingTimeInterval(600)) == nil
+    }
+
+    func installUpdate() {
+        guard update != nil, canUpdate, !isUpdating else { return }
+        isUpdating = true
+        Task {
+            do {
+                // macOS may have cleared the download from the caches, and a newer version may be out.
+                update = try await Updater.download()
+                if let update { try await Updater.install(update) }
+                updateFailed = false
+            } catch {
+                updateFailed = true
+            }
+            isUpdating = false
+        }
+    }
+
+    private func downloadUpdate() async {
+        guard config.downloadsUpdates ?? true, !isUpdating, updateChecked < Date.now.addingTimeInterval(-86400) else { return }
+        do {
+            update = try await Updater.download()
+            updateChecked = .now
+        } catch {}
     }
 
     private func report(_ work: () throws -> Void) {

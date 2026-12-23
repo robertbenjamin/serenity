@@ -207,3 +207,17 @@ import Testing
     stuck.update(sent: [:])
     #expect(stuck.ids.isEmpty)
 }
+
+@Test func onlyANewerWellFormedReleaseIsAnUpdate() throws {
+    func release(_ tag: String, digest: String = "sha256:" + String(repeating: "a", count: 64), url: String = "https://example.com/Serenity.pkg") throws -> Release? {
+        let json = #"{"tag_name":"\#(tag)","assets":[{"name":"Serenity.pkg","digest":"\#(digest)","browser_download_url":"\#(url)"}]}"#
+        return try Release(response: Data(json.utf8), newerThan: "0.3.9")
+    }
+    #expect(try release("v0.3.10")?.version == "0.3.10")
+    #expect(try release("v0.3.10")?.sha256 == String(repeating: "a", count: 64))
+    #expect(try release("v0.3.9") == nil)
+    #expect(try release("v0.3.8") == nil)
+    #expect(try release("v1.0; rm -rf x") == nil)
+    #expect(try release("v1.0", digest: "sha256:abc; true") == nil)
+    #expect(try release("v1.0", url: "http://example.com/Serenity.pkg") == nil)
+}

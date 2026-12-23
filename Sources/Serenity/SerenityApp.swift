@@ -85,6 +85,15 @@ struct MenuContent: View {
             Button("Custom Focus…") { openCustom() }
         }
         Divider()
+        if let update = model.update {
+            Button(
+                model.isUpdating ? "Updating…"
+                    : !model.canUpdate ? "Update to \(update.version) After Focus"
+                    : model.updateFailed ? "Update Failed, Try Again…"
+                    : "Update to \(update.version)…"
+            ) { model.installUpdate() }
+                .disabled(model.isUpdating || !model.canUpdate)
+        }
         Button("Settings…") {
             openSettings()
             bringToFront()
