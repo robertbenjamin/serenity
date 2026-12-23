@@ -142,10 +142,11 @@ struct CustomLength: View {
 
     // The menu offers a custom break during a session and a custom focus outside one.
     private var isBreak: Bool { model.session != nil }
+    private var breakLeft: Int { Int(model.breakAllowance / 60) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(isBreak ? "Break length in minutes" : "Focus length in minutes")
+            Text(isBreak ? "Break length in minutes (\(breakLeft) left)" : "Focus length in minutes")
             TextField("Minutes", text: $text)
                 .labelsHidden()
                 .textFieldStyle(.roundedBorder)
@@ -168,7 +169,7 @@ struct CustomLength: View {
         .frame(width: 268)
         .tint(.serenity)
         .onAppear {
-            text = String(isBreak ? model.config.breakMinutes : model.config.focusMinutes)
+            text = String(isBreak ? min(model.config.breakMinutes, breakLeft) : model.config.focusMinutes)
             // Focus set during onAppear is dropped: the panel is not key yet.
             DispatchQueue.main.async { isFocused = true }
         }
