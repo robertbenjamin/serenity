@@ -40,7 +40,7 @@ No extra security step is needed this way.
 
 Serenity downloads updates by itself. When one is ready and no locked session is running or about to start, choose **Update to …** in the menu and enter your Mac password. macOS may then ask again if Serenity may read your browser's tabs: click **Allow**. Your lists and settings stay.
 
-To turn this off, use **Download updates automatically** in Settings, General. You can also install the newest package again by hand.
+To turn this off, use **Download updates automatically** in Settings, General. There you can also check for an update yourself and read its release notes. You can also install the newest package again by hand.
 
 ## Lists
 

@@ -87,12 +87,12 @@ struct MenuContent: View {
         Divider()
         if let update = model.update {
             Button(
-                model.isUpdating ? "Updating…"
+                model.updateState == .installing ? "Updating…"
                     : !model.canUpdate ? "Update to \(update.version) After Locked Focus"
-                    : model.updateFailed ? "Update Failed, Try Again…"
+                    : model.updateState == .installFailed ? "Update Failed, Try Again…"
                     : "Update to \(update.version)…"
             ) { model.installUpdate() }
-                .disabled(model.isUpdating || !model.canUpdate)
+                .disabled(model.updateState.isBusy || !model.canUpdate)
         }
         Button("Settings…") {
             openSettings()

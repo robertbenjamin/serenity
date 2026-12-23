@@ -14,6 +14,12 @@ struct Session {
     var scheduleID: UUID?
 }
 
+enum UpdateState {
+    case idle, checking, installing, checkFailed, installFailed
+
+    var isBusy: Bool { self == .checking || self == .installing }
+}
+
 @Observable
 final class AppModel {
     var config: Config {
@@ -45,8 +51,7 @@ final class AppModel {
     private(set) var lock: GuardLock?
     private(set) var drafts: [UUID: Draft] = [:]
     private(set) var update: Release?
-    private(set) var isUpdating = false
-    private(set) var updateFailed = false
+    private(set) var updateState = UpdateState.idle
 
     private var breaks: [(start: Date, length: TimeInterval)] = []
     private var skippedUntil: Date?
@@ -495,7 +500,7 @@ final class AppModel {
 
     private func maintain() async {
         await refreshChannels()
-        await downloadUpdate()
+        if config.downloadsUpdates ?? true, updateChecked < Date.now.addingTimeInterval(-86400) { await downloadUpdate() }
         let checked = UserDefaults.standard.object(forKey: "ytDlpChecked") as? Date ?? .distantPast
         guard config.updatesYtDlp, checked < Date.now.addingTimeInterval(-7 * 86400) else { return }
         if (try? await YtDlp.update()) != nil { UserDefaults.standard.set(Date.now, forKey: "ytDlpChecked") }
@@ -507,28 +512,37 @@ final class AppModel {
         !isLocked && !(config.lockedMode && config.schedules.active(at: now.addingTimeInterval(600)) != nil)
     }
 
+    var hasCheckedForUpdate: Bool { updateChecked > .distantPast }
+
     func installUpdate() {
-        guard update != nil, canUpdate, !isUpdating else { return }
-        isUpdating = true
+        guard update != nil, canUpdate, !updateState.isBusy else { return }
+        updateState = .installing
         Task {
             do {
                 // macOS may have cleared the download from the caches, and a newer version may be out.
                 update = try await Updater.download()
                 if let update { try await Updater.install(update) }
-                updateFailed = false
+                updateState = .idle
             } catch {
-                updateFailed = true
+                updateState = .installFailed
             }
-            isUpdating = false
         }
     }
 
+    func checkForUpdate() {
+        Task { await downloadUpdate() }
+    }
+
     private func downloadUpdate() async {
-        guard config.downloadsUpdates ?? true, !isUpdating, updateChecked < Date.now.addingTimeInterval(-86400) else { return }
+        guard !updateState.isBusy else { return }
+        updateState = .checking
         do {
             update = try await Updater.download()
             updateChecked = .now
-        } catch {}
+            updateState = .idle
+        } catch {
+            updateState = .checkFailed
+        }
     }
 
     private func report(_ work: () throws -> Void) {

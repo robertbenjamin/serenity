@@ -76,8 +76,11 @@ struct GeneralSettings: View {
                         : "While a focus session runs, you cannot end it or change settings. The guard is not installed, so quitting Serenity still ends the session.")
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                Section("System") {
+                Section("Updates") {
+                    UpdateRow(model: model)
                     Toggle("Download updates automatically", isOn: Binding { model.config.downloadsUpdates ?? true } set: { model.config.downloadsUpdates = $0 })
+                }
+                Section("System") {
                     Toggle("Keep the YouTube helper up to date", isOn: $model.config.updatesYtDlp)
                     LabeledContent("Settings folder") {
                         Text(Store.shared.pathComponents.suffix(2).joined(separator: "/"))

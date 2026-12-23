@@ -8,11 +8,16 @@ nonisolated enum Updater {
         case install
     }
 
+    static let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+
+    static func releaseNotes(for version: String) -> URL? {
+        URL(string: "https://github.com/robertbenjamin/serenity/releases/tag/v\(version)")
+    }
+
     private static let folder = URL.cachesDirectory.appending(path: "com.robertbenjamin.Serenity.update")
 
     /// Downloads the newest release. Nil when this version is the newest.
     static func download() async throws -> Release? {
-        let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
         let (response, _) = try await URLSession.shared.data(from: Release.latest)
         guard let release = try Release(response: response, newerThan: current) else {
             try? FileManager.default.removeItem(at: folder)
