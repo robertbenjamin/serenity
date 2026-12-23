@@ -501,9 +501,10 @@ final class AppModel {
         if (try? await YtDlp.update()) != nil { UserDefaults.standard.set(Date.now, forKey: "ytDlpChecked") }
     }
 
-    /// An update restarts Serenity, and the installer refuses to run during a locked session.
+    /// The installer refuses to run during a locked session. One that starts soon counts too: macOS may ask again
+    /// for access to the browsers after an update, and the guard closes a browser without it.
     var canUpdate: Bool {
-        session == nil && config.schedules.active(at: now.addingTimeInterval(600)) == nil
+        !isLocked && !(config.lockedMode && config.schedules.active(at: now.addingTimeInterval(600)) != nil)
     }
 
     func installUpdate() {

@@ -88,7 +88,7 @@ struct MenuContent: View {
         if let update = model.update {
             Button(
                 model.isUpdating ? "Updating…"
-                    : !model.canUpdate ? "Update to \(update.version) After Focus"
+                    : !model.canUpdate ? "Update to \(update.version) After Locked Focus"
                     : model.updateFailed ? "Update Failed, Try Again…"
                     : "Update to \(update.version)…"
             ) { model.installUpdate() }
