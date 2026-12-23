@@ -24,6 +24,14 @@ struct ListSettings: View {
     }
 
     var body: some View {
+        VStack(spacing: 0) {
+            // A list that touches the title bar extends under it, and that part lights up on hover. The lock bar also separates them.
+            if !model.isLocked { Divider() }
+            content
+        }
+    }
+
+    private var content: some View {
         HStack(spacing: 0) {
             List(model.config.lists, selection: Binding { selection ?? model.config.lists.first?.id } set: { selection = $0 }) { list in
                 Label(list.name, systemImage: list.mode == .block ? "nosign" : "checkmark.circle")
