@@ -12,7 +12,7 @@ enum Browsers {
     private static var running: [String: Browser] = [:]
     private static var seen: [String: Browser] = [:]
     private static var access: [String: Bool] = [:]
-    private static var asking: Set<String> = []
+    private static var asking: Set<pid_t> = []
     private static var readers: [String: NSAppleScript] = [:]
     private static var stuck = StuckBrowsers()
 
@@ -26,8 +26,6 @@ enum Browsers {
             running[id] = browser
         }
         seen.merge(running) { $1 }
-        // A question can hang when its browser quits before the answer: the next launch must ask again.
-        asking.formIntersection(running.keys)
     }
 
     /// Names of the browsers that Serenity may not read. A browser stays listed after the guard closed it.
@@ -109,12 +107,16 @@ enum Browsers {
     }
 
     private static func requestAccess(to id: String) {
-        guard asking.insert(id).inserted else { return }
+        // Asked by process: by bundle identifier macOS can hang without an answer, even when access was given.
+        // A question that hangs anyway ends with its process: the next launch asks again.
+        let apps = NSRunningApplication.runningApplications(withBundleIdentifier: id)
+        guard let pid = (apps.first { $0.activationPolicy == .regular } ?? apps.first)?.processIdentifier,
+              asking.insert(pid).inserted else { return }
         Task {
             let status = await Task.detached {
-                AEDeterminePermissionToAutomateTarget(NSAppleEventDescriptor(bundleIdentifier: id).aeDesc, typeWildCard, typeWildCard, true)
+                AEDeterminePermissionToAutomateTarget(NSAppleEventDescriptor(processIdentifier: pid).aeDesc, typeWildCard, typeWildCard, true)
             }.value
-            asking.remove(id)
+            asking.remove(pid)
             if status == noErr {
                 access[id] = true
             } else if status == OSStatus(errAEEventNotPermitted) {
