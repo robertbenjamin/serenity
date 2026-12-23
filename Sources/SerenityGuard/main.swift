@@ -28,6 +28,10 @@ if CommandLine.arguments.dropFirst().first == "unlock" {
     exit(0)
 }
 
+func log(_ message: String) {
+    print(Date.now.formatted(Date.ISO8601FormatStyle(timeZone: .current)), message)
+}
+
 @MainActor
 final class Guard {
     private var lock: GuardLock?
@@ -38,7 +42,7 @@ final class Guard {
     private lazy var lastTick = clock.now
     private lazy var watch = BrowserWatch(at: awake.now)
     private lazy var lastSave = clock.now
-    private lazy var lastRevive = clock.now
+    private var lastRevive: ContinuousClock.Instant?
 
     init() {
         if let data = FileManager.default.contents(atPath: lockFile) {
@@ -58,7 +62,7 @@ final class Guard {
             watch.restart(at: awake.now)
             try? FileManager.default.removeItem(atPath: unlockFile)
             save()
-            print("Locked \(request.name) for \(Int(request.remaining)) s")
+            log("Locked \(request.name) for \(Int(request.remaining)) s")
         }
         return status
     }
@@ -108,7 +112,7 @@ final class Guard {
         let exited = (current.exitRemaining ?? 1) <= 0
         if current.remaining <= 0 || exited {
             if exited { releasedFor = current.remaining }
-            print(exited ? "Unlocked by request" : "Lock ended")
+            log(exited ? "Unlocked by request" : "Lock ended")
             lock = nil
             try? FileManager.default.removeItem(atPath: lockFile)
             try? FileManager.default.removeItem(atPath: unlockFile)
@@ -125,28 +129,31 @@ final class Guard {
         do {
             try data.write(to: URL(filePath: lockFile), options: .atomic)
         } catch {
-            print("Could not save the lock: \(error.localizedDescription)")
+            log("Could not save the lock: \(error.localizedDescription)")
         }
     }
 
     private func enforce() {
         let now = awake.now
         let doomed = watch.toClose(at: now)
-        if watch.isSilent(at: now) { revive() }
+        let isSilent = watch.isSilent(at: now)
+        if isSilent { revive() }
         var pids = [pid_t](repeating: 0, count: Int(proc_listallpids(nil, 0)) + 64)
         let count = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.size))
         var buffer = [CChar](repeating: 0, count: 4096)
         for pid in pids.prefix(Int(max(count, 0))) where proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 {
             let path = String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
             // Chrome runs from a "code_sign_clone" copy, so the path is not always inside its .app folder.
-            guard path.contains("/Contents/MacOS/"), doomed.contains(URL(filePath: path).lastPathComponent) else { continue }
-            print("\(isRoot ? "Quitting" : "Would quit") \(path)")
+            guard path.contains("/Contents/MacOS/"), case let name = URL(filePath: path).lastPathComponent, doomed.contains(name) else { continue }
+            let reason = BrowserWatch.unsupported.contains(name) ? "not supported" : isSilent ? "Serenity does not report" : "Serenity cannot read it"
+            log("\(isRoot ? "Quitting" : "Would quit") \(path): \(reason)")
             if isRoot { kill(pid, SIGTERM) }
         }
     }
 
     private func revive() {
-        guard isRoot, clock.now - lastRevive > .seconds(15) else { return }
+        guard isRoot else { return }
+        if let lastRevive, clock.now - lastRevive <= .seconds(15) { return }
         lastRevive = clock.now
         var console = stat()
         guard stat("/dev/console", &console) == 0, console.st_uid != 0 else { return }
@@ -200,7 +207,7 @@ setvbuf(stdout, nil, _IOLBF, 0)
 guard let hash = try? String(contentsOfFile: root + "/app.cdhash", encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines),
       hash.count == 40, hash.allSatisfy(\.isHexDigit)
 else {
-    print("Missing \(root)/app.cdhash")
+    log("Missing \(root)/app.cdhash")
     exit(78)
 }
 let guardian = Guard()
@@ -213,5 +220,5 @@ listener.resume()
 Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
     Task { @MainActor in guardian.tick() }
 }
-print("Guard started")
+log("Guard started")
 RunLoop.main.run()
